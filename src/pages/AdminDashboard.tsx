@@ -14,33 +14,18 @@ import {
   addVideoReview, deleteVideoReview, uploadReviewVideo
 } from '../lib/video-reviews-data';
 import { supabase } from '../lib/supabase-client';
+import { PaymentBadge } from '../components/PaymentLogo';
+import { orderFromDb, type Order, type OrderStatus } from '../lib/orders';
+import { fetchIncomingPayments, matchPayment } from '../lib/btc';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 type AdminView = 'overview' | 'products' | 'orders' | 'video_reviews';
-type OrderStatus = 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
-
-interface OrderItem { id: number; name: string; image: string; warehouse: string; qty: number; price: number; }
-interface Order {
-  id: string;
-  date: string;
-  status: OrderStatus;
-  customer: { firstName: string; lastName: string; email: string; phone: string; address: string; city: string; state: string; zip: string; country: string; };
-  items: OrderItem[];
-  paymentMethod: string;
-  shippingSpeed: string;
-  subtotal: number;
-  promoCode: string | null;
-  promoDiscount: number;
-  cryptoDiscount: number;
-  shippingFee: number;
-  total: number;
-}
-
 // ─── Constants ───────────────────────────────────────────────────────────────
 
 const STATUS_COLORS: Record<OrderStatus, { bg: string; color: string; label: string }> = {
   pending:    { bg: 'rgba(245,158,11,0.15)',  color: '#f59e0b',  label: 'Pending' },
+  paid:       { bg: 'rgba(16,185,129,0.15)',  color: '#10b981',  label: 'Paid' },
   processing: { bg: 'rgba(59,130,246,0.15)',  color: '#3b82f6',  label: 'Processing' },
   shipped:    { bg: 'rgba(139,92,246,0.15)',  color: '#8b5cf6',  label: 'Shipped' },
   delivered:  { bg: 'rgba(34,197,94,0.15)',   color: '#22c55e',  label: 'Delivered' },
@@ -886,15 +871,44 @@ export default function AdminDashboard() {
   const [videoSearch, setVideoSearch] = useState('');
   const [editingVideo, setEditingVideo] = useState(false);
 
-  // Auth check
+  const [authChecked, setAuthChecked] = useState(false);
+
+  // Auth check — a real Supabase session plus a row in the admin allow-list.
+  // Row Level Security enforces this server-side too, so faking it client-side
+  // gets you an empty dashboard and rejected writes.
   useEffect(() => {
-    if (!sessionStorage.getItem('dp_admin_auth')) {
-      navigate('/admin');
-    }
+    let active = true;
+
+    const verify = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        if (active) navigate('/admin', { replace: true });
+        return;
+      }
+      const { data: isAdmin, error } = await supabase.rpc('is_admin');
+      if (!active) return;
+      if (error || !isAdmin) {
+        await supabase.auth.signOut();
+        navigate('/admin', { replace: true });
+        return;
+      }
+      setAuthChecked(true);
+    };
+    verify();
+
+    // Sign out in another tab, or an expired token, kicks us back to login.
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => {
+      if (!session) navigate('/admin', { replace: true });
+    });
+
+    return () => { active = false; subscription.unsubscribe(); };
   }, [navigate]);
 
-  // Load data
+  // Load data — only once the admin session is confirmed, since orders are
+  // now readable by admins only.
   useEffect(() => {
+    if (!authChecked) return;
+
     setProducts(getStoredProducts());
     setVideoReviews(getVideoReviews());
 
@@ -906,15 +920,45 @@ export default function AdminDashboard() {
           .select('*')
           .order('date', { ascending: false });
         if (!error && data) {
-          setOrders(data);
-          localStorage.setItem('dp_orders', JSON.stringify(data));
+          const mapped = data.map(r => orderFromDb(r));
+          setOrders(mapped);
+          localStorage.setItem('dp_orders', JSON.stringify(mapped));
+          autoConfirmBtc(mapped);
         }
       } catch (err) {
         console.error('Failed to sync orders:', err);
       }
     };
+    // Automatic Bitcoin payments: match pending BTC orders to blockchain
+    // transactions by their exact amount and mark them Paid.
+    const autoConfirmBtc = async (list: Order[]) => {
+      const pending = list.filter(o => o.paymentMethod === 'bitcoin' && o.status === 'pending' && o.btcAmount);
+      if (pending.length === 0) return;
+      const payments = (await fetchIncomingPayments()).filter(p => p.confirmed);
+      if (payments.length === 0) return;
+      const used = new Set(list.map(o => o.btcTxid).filter(Boolean) as string[]);
+      const paidIds: Record<string, { txid: string; paidAt: string }> = {};
+      // Oldest first so earlier orders claim their payment first
+      for (const o of [...pending].reverse()) {
+        const match = matchPayment(payments, Math.round((o.btcAmount as number) * 1e8), o.date, used);
+        if (!match) continue;
+        used.add(match.txid);
+        const paidAt = new Date((match.time ?? Date.now() / 1000) * 1000).toISOString();
+        const { error } = await supabase.from('orders')
+          .update({ status: 'paid', btctxid: match.txid, paidat: paidAt })
+          .eq('id', o.id).eq('status', 'pending');
+        if (!error) paidIds[o.id] = { txid: match.txid, paidAt };
+      }
+      if (Object.keys(paidIds).length > 0) {
+        setOrders(prev => prev.map(o => paidIds[o.id] ? { ...o, status: 'paid', btcTxid: paidIds[o.id].txid, paidAt: paidIds[o.id].paidAt } : o));
+        showToast(`${Object.keys(paidIds).length} Bitcoin payment(s) received — order(s) marked Paid`);
+      }
+    };
+
     syncOrders();
-  }, []);
+    const t = setInterval(syncOrders, 120000);
+    return () => clearInterval(t);
+  }, [authChecked]);
 
   // Listen for products updates
   useEffect(() => {
@@ -935,9 +979,9 @@ export default function AdminDashboard() {
     setTimeout(() => setToast(null), 3000);
   };
 
-  const handleLogout = () => {
-    sessionStorage.removeItem('dp_admin_auth');
-    navigate('/admin');
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    navigate('/admin', { replace: true });
   };
 
   const handleSaveProduct = async (
@@ -1108,6 +1152,15 @@ export default function AdminDashboard() {
     { id: 'video_reviews', label: 'Video Reviews', icon: <Video size={16} /> },
   ];
 
+  // Don't flash the dashboard while the session is still being verified.
+  if (!authChecked) {
+    return (
+      <div style={{ ...S.shell, alignItems: 'center', justifyContent: 'center' }}>
+        <p style={{ color: '#64748b', fontSize: '14px' }}>Verifying session…</p>
+      </div>
+    );
+  }
+
   return (
     <div style={S.shell}>
       {/* ──── SIDEBAR ──────────────────────────────────── */}
@@ -1125,7 +1178,7 @@ export default function AdminDashboard() {
                 <span style={{ fontSize: '16px' }}>🐉</span>
               </div>
               <div>
-                <p style={{ fontSize: '13px', fontWeight: 800, color: '#f1f5f9', margin: 0, lineHeight: 1.2 }}>Dragon Pharma Labs</p>
+                <p style={{ fontSize: '13px', fontWeight: 800, color: '#f1f5f9', margin: 0, lineHeight: 1.2 }}>PeptiCore Pharma Labs</p>
                 <p style={{ fontSize: '10px', color: '#64748b', margin: 0 }}>Admin Dashboard</p>
               </div>
             </div>
@@ -1414,7 +1467,7 @@ export default function AdminDashboard() {
                   />
                 </div>
                 <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                  {(['all', 'pending', 'processing', 'shipped', 'delivered', 'cancelled'] as const).map(s => (
+                  {(['all', 'pending', 'paid', 'processing', 'shipped', 'delivered', 'cancelled'] as const).map(s => (
                     <button
                       key={s}
                       onClick={() => setOrderFilter(s)}
@@ -1475,15 +1528,9 @@ export default function AdminDashboard() {
                             background: order.paymentMethod === 'bitcoin' ? 'rgba(245,158,11,0.15)' : 'rgba(148,163,184,0.1)',
                             color: order.paymentMethod === 'bitcoin' ? '#f59e0b' : '#94a3b8',
                           }}>
-                            {order.paymentMethod === 'bitcoin' ? '₿ Bitcoin' :
-                             order.paymentMethod === 'applepay' ? '🍎 Apple Pay' :
-                             order.paymentMethod === 'bank' ? '🏦 Bank Transfer' :
-                             order.paymentMethod === 'card' ? '💳 Credit Card' :
-                             order.paymentMethod === 'zelle' ? '⚡ Zelle' :
-                             order.paymentMethod === 'chime' ? '🟢 Chime' :
-                             order.paymentMethod === 'paypal' ? '🅿️ PayPal' :
-                             order.paymentMethod === 'cashapp' ? '💵 Cash App' :
-                             order.paymentMethod}
+                            <PaymentBadge method={order.paymentMethod} size={14} />
+                            {order.btcAmount ? <span style={{ display: 'block', fontSize: '10px', marginTop: '2px' }}>{Number(order.btcAmount).toFixed(8)} BTC</span> : null}
+                            {order.btcTxid ? <a href={`https://mempool.space/tx/${order.btcTxid}`} target="_blank" rel="noopener noreferrer" style={{ display: 'block', fontSize: '10px', color: '#10b981' }}>View transaction ↗</a> : null}
                           </span>
                         </td>
                         <td style={S.td}>

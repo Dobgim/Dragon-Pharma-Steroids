@@ -1,27 +1,68 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { 
-  ShoppingBag, 
-  Trash2, 
-  ChevronRight, 
-  MapPin, 
-  CheckCircle, 
+import {
+  ShoppingBag,
+  Trash2,
+  ChevronRight,
+  MapPin,
+  CheckCircle,
   Percent,
-  CreditCard
+  CreditCard,
+  Loader2
 } from 'lucide-react';
 import { useCart, type Warehouse } from '../context/CartContext';
 import { supabase } from '../lib/supabase-client';
+import PaymentLogo, { PaymentBadge } from '../components/PaymentLogo';
+import BtcPaymentPanel from '../components/BtcPaymentPanel';
+import { sendSiteMail, SITE_NAME } from '../lib/site-mail';
+import { BTC_ADDRESS, fetchBtcPrice, usdToOrderSats, satsToBtc } from '../lib/btc';
+import { orderToDb, type Order } from '../lib/orders';
 
 type CheckoutStep = 'cart' | 'shipping' | 'payment' | 'success';
-type PaymentMethod = 'bitcoin' | 'applepay' | 'bank' | 'card' | 'zelle' | 'chime' | 'paypal' | 'cashapp';
+type PaymentMethod = 'bitcoin' | 'applepay' | 'card' | 'zelle' | 'chime' | 'cashapp';
+
+const PAYMENT_OPTIONS: { id: PaymentMethod; label: string; ring: string }[] = [
+  { id: 'bitcoin', label: 'Bitcoin', ring: 'border-amber-500 bg-amber-50/30 ring-amber-500' },
+  { id: 'applepay', label: 'Apple Pay', ring: 'border-slate-800 bg-slate-900/5 ring-slate-800' },
+  { id: 'card', label: 'Credit Card', ring: 'border-primary-500 bg-primary-50/40 ring-primary-500' },
+  { id: 'zelle', label: 'Zelle', ring: 'border-violet-500 bg-violet-50/30 ring-violet-500' },
+  { id: 'chime', label: 'Chime', ring: 'border-emerald-500 bg-emerald-50/30 ring-emerald-500' },
+  { id: 'cashapp', label: 'Cash App', ring: 'border-green-500 bg-green-50/30 ring-green-500' },
+];
+
+const PAYMENT_LABELS: Record<PaymentMethod, string> = {
+  bitcoin: 'Bitcoin (BTC)',
+  applepay: 'Apple Pay',
+  card: 'Credit Card',
+  zelle: 'Zelle',
+  chime: 'Chime',
+  cashapp: 'Cash App',
+};
 
 export default function CartPage() {
   const { state, removeItem, updateQty, clearCart, totalItems, totalPrice } = useCart();
   const [step, setStep] = useState<CheckoutStep>('cart');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('bitcoin');
+  const [btcPrice, setBtcPrice] = useState<number | null>(null);
+  const [placing, setPlacing] = useState(false);
+  const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
+
+  // Live BTC/USD price so the amount to send is correct
+  useEffect(() => {
+    if (step !== 'payment') return;
+    let cancelled = false;
+    const load = async () => {
+      const price = await fetchBtcPrice();
+      if (!cancelled && price) setBtcPrice(price);
+    };
+    load();
+    const t = setInterval(load, 60000);
+    return () => { cancelled = true; clearInterval(t); };
+  }, [step]);
+
   const [promoCode, setPromoCode] = useState('');
   const [appliedPromo, setAppliedPromo] = useState<string | null>(null);
-  
+
   // Shipping Form State
   const [shippingForm, setShippingForm] = useState({
     firstName: '',
@@ -39,6 +80,10 @@ export default function CartPage() {
 
   const handleShippingSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (totalPrice < 100) {
+      setStep('cart');
+      return;
+    }
     if (shippingForm.firstName && shippingForm.lastName && shippingForm.email && shippingForm.address) {
       setStep('payment');
     }
@@ -58,11 +103,34 @@ export default function CartPage() {
   const cryptoDiscount = paymentMethod === 'bitcoin' ? (totalPrice - promoDiscount) * 0.20 : 0; // 20% off for Bitcoin payment
   const shippingFee = shippingForm.speed === 'express' ? 30 : (totalPrice > 200 ? 0 : 15);
   const finalTotal = totalPrice - promoDiscount - cryptoDiscount + shippingFee;
+  const MIN_ORDER = 100;
+  const meetsMinimum = totalPrice >= MIN_ORDER;
+  const btcAmount = btcPrice ? finalTotal / btcPrice : null;
 
   const handlePlaceOrder = async () => {
-    // Save order to Supabase
+    if (placing) return;
+    if (!meetsMinimum) {
+      alert(`Minimum order amount is $${MIN_ORDER}. Please add more items to your cart.`);
+      setStep('cart');
+      return;
+    }
+    setPlacing(true);
+
     const orderId = `DP-${Date.now().toString(36).toUpperCase()}`;
-    const newOrder = {
+
+    // Bitcoin: lock an exact, unique amount for this order at the live rate
+    let btcSats: number | null = null;
+    if (paymentMethod === 'bitcoin') {
+      const price = btcPrice ?? (await fetchBtcPrice());
+      if (!price) {
+        setPlacing(false);
+        alert('Could not load the current Bitcoin price. Please check your connection and try again.');
+        return;
+      }
+      btcSats = usdToOrderSats(finalTotal, price, orderId);
+    }
+
+    const newOrder: Order = {
       id: orderId,
       date: new Date().toISOString(),
       status: 'pending',
@@ -93,104 +161,33 @@ export default function CartPage() {
       cryptoDiscount,
       shippingFee,
       total: finalTotal,
-    };
-
-    const paymentLabels: Record<PaymentMethod, string> = {
-      bitcoin: 'Bitcoin (BTC)',
-      applepay: 'Apple Pay',
-      bank: 'Bank Transfer',
-      card: 'Credit Card Payment',
-      zelle: 'Zelle',
-      chime: 'Chime',
-      paypal: 'PayPal',
-      cashapp: 'Cash App',
-    };
-
-    const paymentInstructions: Record<PaymentMethod, string> = {
-      bitcoin: 'Bitcoin payment — wallet address will be provided.',
-      applepay: 'AWAITING PAYMENT DETAILS: Please reply to this email with your Apple Pay account/phone number so the customer can send payment.',
-      bank: 'AWAITING PAYMENT DETAILS: Please reply to this email with your Bank Transfer account details (Account Name, Account Number, Bank Name, Routing/SWIFT) so the customer can wire the funds.',
-      card: 'AWAITING PAYMENT DETAILS: Please reply to this email with your card payment link or instructions so the customer can complete the payment.',
-      zelle: 'AWAITING PAYMENT DETAILS: Please reply to this email with your Zelle email/phone number so the customer can send payment.',
-      chime: 'AWAITING PAYMENT DETAILS: Please reply to this email with your Chime account tag/email so the customer can send payment.',
-      paypal: 'AWAITING PAYMENT DETAILS: Please reply to this email with your PayPal email/link so the customer can send payment.',
-      cashapp: 'AWAITING PAYMENT DETAILS: Please reply to this email with your Cash App $Cashtag so the customer can send payment.',
+      btcAmount: btcSats ? Number(satsToBtc(btcSats)) : null,
     };
 
     try {
-      // 1. Save to localStorage immediately (always works)
-      const existing = JSON.parse(localStorage.getItem('dp_orders') || '[]');
-      existing.unshift(newOrder);
-      localStorage.setItem('dp_orders', JSON.stringify(existing));
-
-      // 2. Send order notification email to admin via Web3Forms (always runs)
+      // 1. Keep a local copy
       try {
-        const accessKey = import.meta.env.VITE_WEB3FORMS_KEY || '9ffb3a58-c45c-4a48-ae67-142b5a6d1bc3';
-        const itemLines = newOrder.items.map((item: any) =>
-          `  - ${item.name} x${item.qty} (${item.warehouse === 'usa' ? 'US Hub' : 'Intl Hub'}) — $${(item.price * item.qty).toFixed(2)}`
-        ).join('\n');
-        const isNonBtc = paymentMethod !== 'bitcoin';
-        const emailBody = [
-          isNonBtc
-            ? `💰 NEW ORDER — PAYMENT DETAILS NEEDED — ${newOrder.id}`
-            : `🛒 NEW ORDER RECEIVED — ${newOrder.id}`,
-          `Date: ${new Date(newOrder.date).toLocaleString()}`,
-          ``,
-          isNonBtc
-            ? `⚠️  ACTION REQUIRED: Reply to this email with your ${paymentLabels[paymentMethod]} account details so the customer can complete payment.`
-            : null,
-          isNonBtc ? `` : null,
-          `── CUSTOMER ─────────────────────`,
-          `Name:    ${newOrder.customer.firstName} ${newOrder.customer.lastName}`,
-          `Email:   ${newOrder.customer.email}`,
-          `Phone:   ${newOrder.customer.phone}`,
-          `Address: ${newOrder.customer.address}, ${newOrder.customer.city}, ${newOrder.customer.state} ${newOrder.customer.zip}, ${newOrder.customer.country}`,
-          ``,
-          `── PAYMENT & SHIPPING ───────────`,
-          `Payment Method:  ${paymentLabels[paymentMethod]}`,
-          `Shipping Speed:  ${newOrder.shippingSpeed === 'express' ? 'Express (2–5 days)' : 'Standard (10–21 days)'}`,
-          ``,
-          `── ITEMS ORDERED ────────────────`,
-          itemLines,
-          ``,
-          `── ORDER TOTAL ──────────────────`,
-          `Subtotal:         $${newOrder.subtotal.toFixed(2)}`,
-          newOrder.promoDiscount > 0 ? `Promo Discount:   -$${newOrder.promoDiscount.toFixed(2)}` : null,
-          newOrder.cryptoDiscount > 0 ? `Bitcoin Discount: -$${newOrder.cryptoDiscount.toFixed(2)}` : null,
-          `Shipping Fee:     ${newOrder.shippingFee === 0 ? 'FREE' : '$' + newOrder.shippingFee.toFixed(2)}`,
-          `GRAND TOTAL:      $${newOrder.total.toFixed(2)}`,
-          ``,
-          isNonBtc ? `── NEXT STEP ────────────────────` : null,
-          isNonBtc ? paymentInstructions[paymentMethod] : null,
-        ].filter(Boolean).join('\n');
+        const existing = JSON.parse(localStorage.getItem('dp_orders') || '[]');
+        existing.unshift(newOrder);
+        localStorage.setItem('dp_orders', JSON.stringify(existing));
+      } catch { /* storage unavailable */ }
 
-        const formData = new FormData();
-        formData.append('access_key', accessKey);
-        formData.append('name', `${newOrder.customer.firstName} ${newOrder.customer.lastName}`);
-        formData.append('email', newOrder.customer.email);
-        formData.append('replyto', newOrder.customer.email);
-        formData.append(
-          'subject',
-          isNonBtc
-            ? `💰 [ACTION NEEDED] Order ${newOrder.id} — ${paymentLabels[paymentMethod]} — Dragon Pharma Labs`
-            : `🛒 New Order ${newOrder.id} — Dragon Pharma Labs`
-        );
-        formData.append('message', emailBody);
-        formData.append('from_name', 'Dragon Pharma Labs Order System');
+      // 2. Save to Supabase (lowercase column names — see lib/orders.ts)
+      const { error: dbError } = await supabase.from('orders').insert([orderToDb(newOrder)]);
+      if (dbError) console.warn('Could not save order to Supabase:', dbError.message);
 
-        await fetch('https://api.web3forms.com/submit', { method: 'POST', body: formData });
-      } catch (emailErr) {
-        console.warn('Order email notification failed (non-critical):', emailErr);
-      }
-
-      // 3. Try saving to Supabase (non-critical — schema issues won't block checkout)
-      try {
-        await supabase.from('orders').insert([newOrder]);
-      } catch (dbErr) {
-        console.warn('Could not save order to Supabase (non-critical):', dbErr);
-      }
+      // 3. Email the customer their receipt + send the store a copy (from info@ via send-mail.php)
+      const mailed = await sendSiteMail({
+        type: 'order',
+        order: newOrder,
+        paymentLabel: PAYMENT_LABELS[paymentMethod],
+        btcAddress: btcSats ? BTC_ADDRESS : null,
+        btcAmount: btcSats ? satsToBtc(btcSats) : null,
+      });
+      if (!mailed) console.warn('Order emails could not be sent.');
 
       // 4. Show success screen and clear cart
+      setPlacedOrder(newOrder);
       setStep('success');
       setTimeout(() => {
         clearCart();
@@ -198,6 +195,8 @@ export default function CartPage() {
     } catch (err) {
       console.error('Order submission error:', err);
       alert('Could not submit order. Please check your internet connection and try again.');
+    } finally {
+      setPlacing(false);
     }
   };
 
@@ -220,7 +219,7 @@ export default function CartPage() {
             className={`flex items-center gap-1.5 text-xs font-black px-3 py-1.5 rounded-full transition-colors ${
               step === 'shipping' ? 'bg-primary-500 text-white' : 'text-brand-muted hover:text-brand-text bg-white border border-brand-border'
             }`}
-            disabled={state.items.length === 0}
+            disabled={state.items.length === 0 || !meetsMinimum}
           >
             <MapPin size={13} /> 2. Shipping
           </button>
@@ -374,7 +373,12 @@ export default function CartPage() {
                 </div>
               )}
 
-              {state.items.length > 0 ? (
+              {state.items.length > 0 && !meetsMinimum && (
+                <div className="text-[11px] font-bold text-primary-600 bg-primary-50 border border-primary-200 rounded-xl px-3 py-2">
+                  Minimum order is ${MIN_ORDER.toFixed(2)}. Add ${(MIN_ORDER - totalPrice).toFixed(2)} more to checkout.
+                </div>
+              )}
+              {state.items.length > 0 && meetsMinimum ? (
                 <button
                   onClick={() => setStep('shipping')}
                   className="w-full btn-primary py-3 rounded-xl justify-center font-bold text-sm shadow-md cursor-pointer"
@@ -386,7 +390,7 @@ export default function CartPage() {
                   disabled
                   className="w-full bg-brand-soft border border-brand-border text-brand-muted py-3 rounded-xl font-bold text-sm"
                 >
-                  Cart is Empty
+                  {state.items.length === 0 ? 'Cart is Empty' : `Minimum Order $${MIN_ORDER}`}
                 </button>
               )}
             </div>
@@ -394,7 +398,7 @@ export default function CartPage() {
             {/* Pay with bitcoin reminder banner */}
             <div className="bg-gradient-to-br from-amber-500/10 to-orange-600/15 border border-orange-500/20 rounded-3xl p-5 space-y-2">
               <div className="flex items-center gap-2">
-                <span className="w-6 h-6 rounded-full bg-orange-500 text-white flex items-center justify-center font-black text-xs">₿</span>
+                <PaymentLogo method="bitcoin" size={24} />
                 <h3 className="font-black text-xs text-brand-text">Pay with Bitcoin: Save 20%!</h3>
               </div>
               <p className="text-[11px] text-brand-muted leading-relaxed">
@@ -621,112 +625,26 @@ export default function CartPage() {
                 Select Payment Method
               </h2>
 
-              {/* Payment Methods Grid - 8 options */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                {/* Bitcoin */}
-                <button
-                  onClick={() => setPaymentMethod('bitcoin')}
-                  className={`p-3 rounded-2xl border text-left flex flex-col gap-1.5 transition-all cursor-pointer relative ${
-                    paymentMethod === 'bitcoin'
-                      ? 'border-amber-500 bg-amber-50/30 text-brand-text ring-1 ring-amber-500'
-                      : 'border-brand-border hover:border-amber-300 text-brand-muted bg-white'
-                  }`}
-                >
-                  <span className="absolute top-2 right-2 text-[8px] font-black text-white bg-amber-500 rounded px-1 py-0.5">20% OFF</span>
-                  <span className="text-lg">₿</span>
-                  <span className="font-extrabold text-xs block leading-tight">Bitcoin</span>
-                </button>
-
-                {/* Apple Pay */}
-                <button
-                  onClick={() => setPaymentMethod('applepay')}
-                  className={`p-3 rounded-2xl border text-left flex flex-col gap-1.5 transition-all cursor-pointer ${
-                    paymentMethod === 'applepay'
-                      ? 'border-slate-800 bg-slate-900/10 text-brand-text ring-1 ring-slate-800'
-                      : 'border-brand-border hover:border-slate-400 text-brand-muted bg-white'
-                  }`}
-                >
-                  <span className="text-lg">🍎</span>
-                  <span className="font-extrabold text-xs block leading-tight">Apple Pay</span>
-                </button>
-
-                {/* Bank Transfer */}
-                <button
-                  onClick={() => setPaymentMethod('bank')}
-                  className={`p-3 rounded-2xl border text-left flex flex-col gap-1.5 transition-all cursor-pointer ${
-                    paymentMethod === 'bank'
-                      ? 'border-blue-500 bg-blue-50/30 text-brand-text ring-1 ring-blue-500'
-                      : 'border-brand-border hover:border-blue-300 text-brand-muted bg-white'
-                  }`}
-                >
-                  <span className="text-lg">🏦</span>
-                  <span className="font-extrabold text-xs block leading-tight">Bank Transfer</span>
-                </button>
-
-                {/* Credit Card */}
-                <button
-                  onClick={() => setPaymentMethod('card')}
-                  className={`p-3 rounded-2xl border text-left flex flex-col gap-1.5 transition-all cursor-pointer ${
-                    paymentMethod === 'card'
-                      ? 'border-primary-500 bg-primary-50/40 text-brand-text ring-1 ring-primary-500'
-                      : 'border-brand-border hover:border-primary-300 text-brand-muted bg-white'
-                  }`}
-                >
-                  <span className="text-lg">💳</span>
-                  <span className="font-extrabold text-xs block leading-tight">Credit Card</span>
-                </button>
-
-                {/* Zelle */}
-                <button
-                  onClick={() => setPaymentMethod('zelle')}
-                  className={`p-3 rounded-2xl border text-left flex flex-col gap-1.5 transition-all cursor-pointer ${
-                    paymentMethod === 'zelle'
-                      ? 'border-violet-500 bg-violet-50/30 text-brand-text ring-1 ring-violet-500'
-                      : 'border-brand-border hover:border-violet-300 text-brand-muted bg-white'
-                  }`}
-                >
-                  <span className="text-lg">⚡</span>
-                  <span className="font-extrabold text-xs block leading-tight">Zelle</span>
-                </button>
-
-                {/* Chime */}
-                <button
-                  onClick={() => setPaymentMethod('chime')}
-                  className={`p-3 rounded-2xl border text-left flex flex-col gap-1.5 transition-all cursor-pointer ${
-                    paymentMethod === 'chime'
-                      ? 'border-emerald-500 bg-emerald-50/30 text-brand-text ring-1 ring-emerald-500'
-                      : 'border-brand-border hover:border-emerald-300 text-brand-muted bg-white'
-                  }`}
-                >
-                  <span className="text-lg">🟢</span>
-                  <span className="font-extrabold text-xs block leading-tight">Chime</span>
-                </button>
-
-                {/* PayPal */}
-                <button
-                  onClick={() => setPaymentMethod('paypal')}
-                  className={`p-3 rounded-2xl border text-left flex flex-col gap-1.5 transition-all cursor-pointer ${
-                    paymentMethod === 'paypal'
-                      ? 'border-sky-500 bg-sky-50/30 text-brand-text ring-1 ring-sky-500'
-                      : 'border-brand-border hover:border-sky-300 text-brand-muted bg-white'
-                  }`}
-                >
-                  <span className="text-lg">🅿️</span>
-                  <span className="font-extrabold text-xs block leading-tight">PayPal</span>
-                </button>
-
-                {/* Cash App */}
-                <button
-                  onClick={() => setPaymentMethod('cashapp')}
-                  className={`p-3 rounded-2xl border text-left flex flex-col gap-1.5 transition-all cursor-pointer ${
-                    paymentMethod === 'cashapp'
-                      ? 'border-green-500 bg-green-50/30 text-brand-text ring-1 ring-green-500'
-                      : 'border-brand-border hover:border-green-300 text-brand-muted bg-white'
-                  }`}
-                >
-                  <span className="text-lg">💵</span>
-                  <span className="font-extrabold text-xs block leading-tight">Cash App</span>
-                </button>
+              {/* Payment Methods Grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {PAYMENT_OPTIONS.map(opt => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setPaymentMethod(opt.id)}
+                    className={`p-3 rounded-2xl border text-left flex flex-col gap-2 transition-all cursor-pointer relative min-h-[84px] ${
+                      paymentMethod === opt.id
+                        ? `${opt.ring} ring-1 text-brand-text`
+                        : 'border-brand-border hover:border-brand-muted/40 text-brand-muted bg-white'
+                    }`}
+                  >
+                    {opt.id === 'bitcoin' && (
+                      <span className="absolute top-2 right-2 text-[8px] font-black text-white bg-amber-500 rounded px-1 py-0.5">20% OFF</span>
+                    )}
+                    <PaymentLogo method={opt.id} size={26} />
+                    <span className="font-extrabold text-xs block leading-tight">{opt.label}</span>
+                  </button>
+                ))}
               </div>
 
               {/* ── Bitcoin Details Board ── */}
@@ -737,31 +655,34 @@ export default function CartPage() {
                     <div className="space-y-1">
                       <h4 className="font-bold text-xs text-amber-800">Bitcoin — 20% Discount Applied!</h4>
                       <p className="text-[11px] text-amber-700 leading-relaxed">
-                        An automatic 20% discount has been applied to your order. Send the exact BTC amount shown below to our wallet and place your order.
+                        An automatic 20% discount has been applied to your order. Place your order and pay with any Bitcoin wallet — your payment is confirmed automatically.
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex flex-col md:flex-row gap-5 items-center bg-white border border-brand-border rounded-xl p-4">
-                    {/* QR placeholder */}
-                    <div className="w-24 h-24 bg-brand-soft border border-brand-border rounded-lg flex items-center justify-center shrink-0 p-1 text-center font-bold text-[10px] text-brand-muted select-none">
-                      BTC QR CODE
+                  <div className="bg-white border border-brand-border rounded-xl p-4 space-y-2.5 text-xs">
+                    <div className="flex justify-between text-brand-text font-bold">
+                      <span>Estimated amount (BTC):</span>
+                      <span className="text-amber-600 font-extrabold">
+                        {btcAmount ? `${btcAmount.toFixed(8)} BTC` : 'Calculating…'}
+                      </span>
                     </div>
-                    <div className="flex-1 w-full space-y-2.5 text-xs">
-                      <div>
-                        <span className="font-bold text-brand-muted block uppercase text-[9px] tracking-wide">Bitcoin Wallet Address</span>
-                        <code className="bg-brand-soft px-2 py-1.5 rounded-lg font-mono text-[11px] block border border-brand-border break-all select-all mt-1">
-                          bc1qzpsvvk9grgha0ek3zpjxau6u3t9dhrc4h7tpcn
-                        </code>
+                    <div className="flex justify-between text-brand-text font-bold">
+                      <span>USD Equivalent:</span>
+                      <span className="text-primary-500 font-extrabold">${finalTotal.toFixed(2)}</span>
+                    </div>
+                    {btcPrice && (
+                      <div className="text-[10px] text-brand-muted text-right">
+                        Live rate: 1 BTC = ${btcPrice.toLocaleString(undefined, { maximumFractionDigits: 0 })}
                       </div>
-                      <div className="flex justify-between text-xs text-brand-text font-bold pt-1">
-                        <span>Amount Required (BTC):</span>
-                        <span className="text-amber-600 font-extrabold">{(finalTotal / 32000).toFixed(6)} BTC</span>
-                      </div>
-                      <div className="flex justify-between text-xs text-brand-text font-bold">
-                        <span>USD Equivalent:</span>
-                        <span className="text-primary-500 font-extrabold">${finalTotal.toFixed(2)}</span>
-                      </div>
+                    )}
+                    <div className="flex gap-2 items-start text-[11px] text-amber-800 bg-amber-100/70 rounded-lg px-3 py-2">
+                      <span className="font-black">1.</span>
+                      <span>Click <strong>Submit Order</strong> below. You'll get a QR code with your exact BTC amount and our wallet address.</span>
+                    </div>
+                    <div className="flex gap-2 items-start text-[11px] text-amber-800 bg-amber-100/70 rounded-lg px-3 py-2">
+                      <span className="font-black">2.</span>
+                      <span>Send the payment — it's detected automatically and you'll get an email confirmation.</span>
                     </div>
                   </div>
                 </div>
@@ -774,14 +695,8 @@ export default function CartPage() {
                   <div className="flex gap-3 items-start pb-3 border-b border-blue-200">
                     <span className="w-6 h-6 bg-blue-500 text-white font-black text-xs rounded-full flex items-center justify-center shrink-0 mt-0.5">📋</span>
                     <div>
-                      <h4 className="font-bold text-sm text-brand-text">
-                        {paymentMethod === 'applepay' && '🍎 Apple Pay — Order Summary'}
-                        {paymentMethod === 'bank' && '🏦 Bank Transfer — Order Summary'}
-                        {paymentMethod === 'card' && '💳 Credit Card — Order Summary'}
-                        {paymentMethod === 'zelle' && '⚡ Zelle — Order Summary'}
-                        {paymentMethod === 'chime' && '🟢 Chime — Order Summary'}
-                        {paymentMethod === 'paypal' && '🅿️ PayPal — Order Summary'}
-                        {paymentMethod === 'cashapp' && '💵 Cash App — Order Summary'}
+                      <h4 className="font-bold text-sm text-brand-text flex items-center flex-wrap">
+                        <PaymentBadge method={paymentMethod} size={18} /> <span className="ml-1">— Order Summary</span>
                       </h4>
                       <p className="text-[11px] text-blue-700 mt-0.5 leading-relaxed">
                         Review your order below. When you click <strong>Submit Order</strong>, this will be sent to our team.
@@ -843,13 +758,7 @@ export default function CartPage() {
                       <div className="flex justify-between">
                         <span className="text-brand-muted">Payment Method:</span>
                         <span className="font-bold text-brand-text">
-                          {paymentMethod === 'applepay' && '🍎 Apple Pay'}
-                          {paymentMethod === 'bank' && '🏦 Bank Transfer'}
-                          {paymentMethod === 'card' && '💳 Credit Card'}
-                          {paymentMethod === 'zelle' && '⚡ Zelle'}
-                          {paymentMethod === 'chime' && '🟢 Chime'}
-                          {paymentMethod === 'paypal' && '🅿️ PayPal'}
-                          {paymentMethod === 'cashapp' && '💵 Cash App'}
+                          <PaymentBadge method={paymentMethod} />
                         </span>
                       </div>
                       <div className="flex justify-between">
@@ -897,9 +806,10 @@ export default function CartPage() {
               <button
                 type="button"
                 onClick={handlePlaceOrder}
-                className="btn-primary py-3 px-6 rounded-xl font-bold text-xs shadow-md cursor-pointer"
+                disabled={placing}
+                className="btn-primary py-3 px-6 rounded-xl font-bold text-xs shadow-md cursor-pointer disabled:opacity-60"
               >
-                Submit Order & Complete Checkout
+                {placing ? <><Loader2 size={14} className="animate-spin" /> Placing Order…</> : 'Submit Order & Complete Checkout'}
               </button>
             </div>
           </div>
@@ -950,7 +860,7 @@ export default function CartPage() {
 
       {/* ── STEP 4: SUCCESS CONFIRMATION ────────────── */}
       {step === 'success' && (
-        <div className="max-w-md mx-auto bg-white border border-brand-border rounded-3xl p-8 text-center shadow-brand-md space-y-6 py-12">
+        <div className="max-w-lg mx-auto bg-white border border-brand-border rounded-3xl p-6 sm:p-8 text-center shadow-brand-md space-y-6 py-10">
           <div className="w-16 h-16 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-500 mx-auto animate-scaleIn">
             <CheckCircle size={36} />
           </div>
@@ -958,11 +868,23 @@ export default function CartPage() {
           <div className="space-y-2">
             <h1 className="text-2xl font-black text-brand-text">Order Placed Successfully!</h1>
             <p className="text-xs text-brand-muted">
-              Thank you for your order at Dragon Pharma Labs!
+              Thank you for your order at {SITE_NAME}! A copy of your receipt has been sent to <strong className="break-all">{shippingForm.email}</strong>.
             </p>
           </div>
 
           <div className="bg-brand-soft border border-brand-border rounded-2xl p-4 text-xs space-y-2.5 text-left">
+            {placedOrder && (
+              <div className="flex justify-between">
+                <span className="font-bold text-brand-muted">Order Number:</span>
+                <span className="font-extrabold text-brand-text">{placedOrder.id}</span>
+              </div>
+            )}
+            {placedOrder && (
+              <div className="flex justify-between">
+                <span className="font-bold text-brand-muted">Order Total:</span>
+                <span className="font-extrabold text-brand-text">${placedOrder.total.toFixed(2)}</span>
+              </div>
+            )}
             <div className="flex justify-between">
               <span className="font-bold text-brand-muted">Shipping Est:</span>
               <span className="font-extrabold text-brand-text">
@@ -976,14 +898,7 @@ export default function CartPage() {
             <div className="flex justify-between">
               <span className="font-bold text-brand-muted">Payment:</span>
               <span className="font-extrabold text-brand-text">
-                {paymentMethod === 'bitcoin' && '₿ Bitcoin'}
-                {paymentMethod === 'applepay' && '🍎 Apple Pay'}
-                {paymentMethod === 'bank' && '🏦 Bank Transfer'}
-                {paymentMethod === 'card' && '💳 Credit Card'}
-                {paymentMethod === 'zelle' && '⚡ Zelle'}
-                {paymentMethod === 'chime' && '🟢 Chime'}
-                {paymentMethod === 'paypal' && '🅿️ PayPal'}
-                {paymentMethod === 'cashapp' && '💵 Cash App'}
+                <PaymentBadge method={paymentMethod} />
               </span>
             </div>
           </div>
@@ -992,7 +907,7 @@ export default function CartPage() {
           {paymentMethod !== 'bitcoin' ? (
             <div className="bg-blue-50 border-2 border-blue-300 rounded-2xl p-5 text-left space-y-3">
               <div className="flex items-center gap-2 mb-1">
-                <span className="text-2xl">📩</span>
+                
                 <span className="font-black text-blue-800 text-sm leading-tight">We'll Email You the Payment Details</span>
               </div>
               <p className="text-sm font-bold text-blue-900 leading-relaxed">
@@ -1005,14 +920,19 @@ export default function CartPage() {
                 Once you send the payment, your order will be confirmed and dispatched.
               </p>
               <p className="text-[10px] text-blue-500 leading-relaxed">
-                💡 Please check your spam/junk folder if you don't receive our email within a few minutes.
+                Please check your spam/junk folder if you don't receive our email within a few minutes.
               </p>
             </div>
-          ) : (
-            <p className="text-[10px] text-brand-muted leading-relaxed">
-              Please send the exact BTC amount to the wallet address provided. Your order will be confirmed once payment is detected on the blockchain.
-            </p>
-          )}
+          ) : placedOrder?.btcAmount ? (
+            <BtcPaymentPanel
+              orderId={placedOrder.id}
+              orderDate={placedOrder.date}
+              sats={Math.round(placedOrder.btcAmount * 1e8)}
+              usdTotal={placedOrder.total}
+              customerEmail={placedOrder.customer.email}
+              customerName={`${placedOrder.customer.firstName} ${placedOrder.customer.lastName}`.trim()}
+            />
+          ) : null}
 
           <Link to="/" className="w-full btn-primary py-3 rounded-xl justify-center font-bold text-sm shadow-md">
             Continue Shopping

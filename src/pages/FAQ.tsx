@@ -43,11 +43,11 @@ const faqData: FAQGroup[] = [
     items: [
       {
         q: 'What payment methods do you accept?',
-        a: 'We accept payments through secure Cryptocurrency (Bitcoin BTC, Tether USDT, Litecoin LTC), standard Credit Cards (Visa, Mastercard), and direct International Bank Wire transfers.'
+        a: 'We accept Bitcoin (BTC), Apple Pay, Credit Cards (Visa, Mastercard), Zelle, Chime and Cash App.'
       },
       {
         q: 'Why should I pay with Cryptocurrency?',
-        a: 'We encourage crypto payments because they are instant, anonymous, secure, and require no processing fees. To incentivize crypto usage, we automatically apply a 20% discount to all orders checked out using Bitcoin or Tether.'
+        a: 'We encourage crypto payments because they are instant, anonymous, secure, and require no processing fees. To incentivize crypto usage, we automatically apply a 20% discount to all orders checked out using Bitcoin.'
       },
       {
         q: 'Can I modify or cancel my order after placing it?',
@@ -61,7 +61,7 @@ const faqData: FAQGroup[] = [
     items: [
       {
         q: 'Are your products genuine pharmaceutical grade?',
-        a: 'Yes. We are the official store for Dragon Pharma Labs products. All compounds are manufactured under strict Good Manufacturing Practices (GMP) and hold active pharmaceutical quality certifications.'
+        a: 'Yes. We are the official store for PeptiCore Pharma Labs products. All compounds are manufactured under strict Good Manufacturing Practices (GMP) and hold active pharmaceutical quality certifications.'
       },
       {
         q: 'How do I verify the authenticity of my batch?',

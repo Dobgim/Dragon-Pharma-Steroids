@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="PeptiCore Pharma Labs">
+  <defs>
+    <linearGradient id="pc-g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d35f5f"/>
+      <stop offset="0.55" stop-color="#b54444"/>
+      <stop offset="1" stop-color="#6e2828"/>
+    </linearGradient>
+  </defs>
+  <polygon points="32.00,5.50 54.95,18.75 54.95,45.25 32.00,58.50 9.05,45.25 9.05,18.75" fill="url(#pc-g)" stroke="url(#pc-g)" stroke-width="7" stroke-linejoin="round"/>
+  <polygon points="32.00,9.50 51.49,20.75 51.49,43.25 32.00,54.50 12.51,43.25 12.51,20.75" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.2" stroke-linejoin="round"/>
+  <g fill="none" stroke="#ffffff" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M35.00,14.50 L44.09,19.75 L44.09,30.25 L35.00,35.50 L25.91,30.25 L25.91,19.75 Z"/>
+    <path d="M25.91,19.75 L25.91,49.50"/>
+  </g>
+  <g fill="#ffffff">
+    <circle cx="25.91" cy="49.50" r="3.9"/>
+    <circle cx="44.09" cy="19.75" r="3.5"/>
+    <circle cx="44.09" cy="30.25" r="3.5"/>
+  </g>
+</svg>

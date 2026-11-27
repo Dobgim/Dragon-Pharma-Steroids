@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { categories, brands } from '../lib/products-data';
-import { Shield, Truck, FlaskConical, Lock, X, Phone, MessageCircle, Send } from 'lucide-react';
+import { Shield, Truck, FlaskConical, Lock, X, MessageCircle, Mail } from 'lucide-react';
 
 export default function Footer() {
   const [shippingBannerDismissed, setShippingBannerDismissed] = useState(false);
@@ -43,7 +43,7 @@ export default function Footer() {
                 { icon: <Truck size={20} />, title: 'Fast & Discreet', desc: 'Worldwide shipping in 2–5 days' },
                 { icon: <Shield size={20} />, title: '100% Guarantee', desc: 'Guaranteed delivery or reship' },
                 { icon: <FlaskConical size={20} />, title: 'Lab Verified', desc: 'Independent 3rd-party testing' },
-                { icon: <Lock size={20} />, title: 'Secure Payment', desc: 'Crypto, card & bank transfer' },
+                { icon: <Lock size={20} />, title: 'Secure Payment', desc: 'Bitcoin, card, Apple Pay, Zelle, Chime & Cash App' },
               ].map(item => (
                 <div key={item.title} className="flex items-start gap-3">
                   <div className="text-primary-400 mt-0.5 shrink-0">{item.icon}</div>
@@ -63,9 +63,9 @@ export default function Footer() {
             {/* Brand */}
             <div className="col-span-2 md:col-span-1">
               <Link to="/" className="flex items-center gap-2.5 mb-4">
-                <img src="/logo.png" alt="Dragon Pharma Logo" className="w-9 h-9 object-contain shrink-0" />
+                <img src="/logo.svg" alt="PeptiCore Pharma Labs logo" className="w-9 h-9 object-contain shrink-0" />
                 <div>
-                  <div className="font-black text-sm leading-none">DRAGON PHARMA LABS</div>
+                  <div className="font-black text-sm leading-none">PEPTICORE PHARMA LABS</div>
                   <div className="text-[10px] text-white/50 leading-none mt-0.5">official steroid store</div>
                 </div>
               </Link>
@@ -79,27 +79,18 @@ export default function Footer() {
               </div>
               {/* Contact */}
               <div className="mt-4 space-y-2">
-                <a href="tel:+15012911218" className="flex items-center gap-2 text-sm text-white/70 hover:text-primary-400 transition-colors">
-                  <Phone size={14} className="text-primary-400 shrink-0" />
-                  <span className="font-semibold">+1 (501) 291-1218</span>
-                </a>
                 <a
-                  href="https://wa.me/18022245918?text=Hi%2C%20I%27d%20like%20to%20place%20an%20order."
+                  href="https://wa.me/447348150471?text=Hi%2C%20I%27d%20like%20to%20place%20an%20order."
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-2 text-sm text-white/70 hover:text-emerald-400 transition-colors"
                 >
                   <MessageCircle size={14} className="text-emerald-400 shrink-0" />
-                  <span className="font-semibold">WhatsApp Orders: +1 (802) 224-5918</span>
+                  <span className="font-semibold">WhatsApp Orders: +44 7348 150471</span>
                 </a>
-                <a
-                  href="https://t.me/Dragonpharmalab"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2 text-sm text-white/70 hover:text-sky-400 transition-colors"
-                >
-                  <Send size={14} className="text-sky-400 shrink-0" />
-                  <span className="font-semibold">Telegram: @Dragonpharmalab</span>
+                <a href="mailto:info@pepticorepharmalabs.com" className="flex items-center gap-2 text-sm text-white/70 hover:text-primary-400 transition-colors">
+                  <Mail size={14} className="text-primary-400 shrink-0" />
+                  <span className="font-semibold">info@pepticorepharmalabs.com</span>
                 </a>
               </div>
             </div>
@@ -160,7 +151,7 @@ export default function Footer() {
           <div className="page-container py-4 flex flex-col md:flex-row items-center justify-between gap-3">
             <p className="text-xs text-white/40 text-center md:text-left">
               Copyright © 2000 – 2026{' '}
-              <Link to="/" className="text-white/60 hover:text-primary-400 transition-colors">dragonpharmalabs.com</Link>
+              <Link to="/" className="text-white/60 hover:text-primary-400 transition-colors">pepticorepharmalabs.com</Link>
               {' '}® All rights reserved.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-4">

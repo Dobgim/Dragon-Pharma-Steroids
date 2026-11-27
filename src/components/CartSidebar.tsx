@@ -2,6 +2,7 @@ import { X, Trash2, ShoppingBag, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import type { Warehouse } from '../context/CartContext';
+import PaymentLogo from './PaymentLogo';
 
 export default function CartSidebar() {
   const { state, closeCart, removeItem, updateQty, totalItems, totalPrice } = useCart();
@@ -101,9 +102,7 @@ export default function CartSidebar() {
           <div className="border-t border-brand-border p-5 space-y-3">
             {/* Crypto Banner */}
             <div className="flex items-center gap-3 bg-gradient-to-r from-primary-50 to-primary-100 border border-primary-200 rounded-2xl p-3">
-              <div className="w-9 h-9 rounded-full bg-primary-500 flex items-center justify-center shrink-0">
-                <span className="text-white text-sm">₿</span>
-              </div>
+              <PaymentLogo method="bitcoin" size={36} />
               <div className="flex-1 min-w-0">
                 <p className="font-bold text-xs text-brand-text">Pay with Crypto, Get 20% Back!</p>
                 <p className="text-[11px] text-brand-muted leading-tight">Use crypto at checkout and earn 20% cashback.</p>

@@ -1,9 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Shield, Eye, EyeOff, Lock, Mail, AlertCircle } from 'lucide-react';
-
-const ADMIN_EMAIL = 'contact@dragonpharmalab.co';
-const ADMIN_PASSWORD = 'DragonAdmin2025!';
+import { supabase } from '../lib/supabase-client';
 
 export default function AdminLogin() {
   const navigate = useNavigate();
@@ -13,24 +11,47 @@ export default function AdminLogin() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleLogin = (e: React.FormEvent) => {
+  // Already signed in as an admin? Skip straight to the dashboard.
+  useEffect(() => {
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (!session) return;
+      const { data: isAdmin } = await supabase.rpc('is_admin');
+      if (isAdmin) navigate('/admin/dashboard', { replace: true });
+    });
+  }, [navigate]);
+
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
 
-    setTimeout(() => {
-      if (email === ADMIN_EMAIL && password === ADMIN_PASSWORD) {
-        sessionStorage.setItem('dp_admin_auth', 'true');
-        navigate('/admin/dashboard');
-      } else {
-        setError('Invalid credentials. Please try again.');
-        setLoading(false);
-      }
-    }, 800);
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+
+    if (signInError) {
+      setError('Invalid credentials. Please try again.');
+      setLoading(false);
+      return;
+    }
+
+    // Signing in is not enough — the account must be on the admin allow-list.
+    const { data: isAdmin, error: rpcError } = await supabase.rpc('is_admin');
+    if (rpcError || !isAdmin) {
+      await supabase.auth.signOut();
+      setError('This account does not have administrator access.');
+      setLoading(false);
+      return;
+    }
+
+    navigate('/admin/dashboard', { replace: true });
   };
 
   return (
-    <div style={{
+    // lang/translate lock the panel to English so Chrome's auto-translate
+    // (which triggers on non-English browser locales) leaves it alone.
+    <div lang="en" translate="no" className="notranslate" style={{
       minHeight: '100vh',
       background: 'linear-gradient(135deg, #0a0a0f 0%, #0f1a2e 40%, #1a0a1e 100%)',
       display: 'flex',
@@ -76,7 +97,7 @@ export default function AdminLogin() {
             Admin Portal
           </h1>
           <p style={{ color: '#94a3b8', fontSize: '14px' }}>
-            Dragon Pharma Store — Restricted Access
+            PeptiCore Pharma Labs — Restricted Access
           </p>
         </div>
 
@@ -108,7 +129,8 @@ export default function AdminLogin() {
                   type="email"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
-                  placeholder="contact@dragonpharmalab.co"
+                  placeholder="info@pepticorepharmalabs.com"
+                  autoComplete="username"
                   required
                   style={{
                     width: '100%', padding: '12px 14px 12px 42px',
@@ -143,6 +165,7 @@ export default function AdminLogin() {
                   value={password}
                   onChange={e => setPassword(e.target.value)}
                   placeholder="Enter your password"
+                  autoComplete="current-password"
                   required
                   style={{
                     width: '100%', padding: '12px 42px 12px 42px',
@@ -215,7 +238,7 @@ export default function AdminLogin() {
           textAlign: 'center', marginTop: '24px',
           color: 'rgba(148,163,184,0.5)', fontSize: '12px',
         }}>
-          🔒 Secure Admin Access · Dragon Pharma © {new Date().getFullYear()}
+          🔒 Secure Admin Access · PeptiCore Pharma Labs © {new Date().getFullYear()}
         </p>
       </div>
 

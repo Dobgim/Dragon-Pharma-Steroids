@@ -19,10 +19,12 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 
 -- Allow public read access to profiles
+DROP POLICY IF EXISTS "Allow public read profiles" ON public.profiles;
 CREATE POLICY "Allow public read profiles" ON public.profiles
   FOR SELECT USING (true);
 
 -- Allow users to update their own profile
+DROP POLICY IF EXISTS "Allow users to update own profile" ON public.profiles;
 CREATE POLICY "Allow users to update own profile" ON public.profiles
   FOR UPDATE USING (auth.uid() = id);
 
@@ -89,10 +91,13 @@ CREATE TABLE IF NOT EXISTS public.products (
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 
 -- Allow public read products
+DROP POLICY IF EXISTS "Allow public read products" ON public.products;
 CREATE POLICY "Allow public read products" ON public.products
   FOR SELECT USING (true);
 
--- Allow public write products (for admin upload convenience)
+-- Temporary open write policy. supabase_admin_auth.sql replaces this with an
+-- admin-only policy — run that script straight after this one.
+DROP POLICY IF EXISTS "Allow public write products" ON public.products;
 CREATE POLICY "Allow public write products" ON public.products
   FOR ALL USING (true);
 
@@ -118,10 +123,12 @@ CREATE TABLE IF NOT EXISTS public.video_reviews (
 ALTER TABLE public.video_reviews ENABLE ROW LEVEL SECURITY;
 
 -- Allow public read video_reviews
+DROP POLICY IF EXISTS "Allow public read video_reviews" ON public.video_reviews;
 CREATE POLICY "Allow public read video_reviews" ON public.video_reviews
   FOR SELECT USING (true);
 
--- Allow public write video_reviews
+-- Temporary open write policy — tightened by supabase_admin_auth.sql.
+DROP POLICY IF EXISTS "Allow public write video_reviews" ON public.video_reviews;
 CREATE POLICY "Allow public write video_reviews" ON public.video_reviews
   FOR ALL USING (true);
 
@@ -144,17 +151,22 @@ CREATE TABLE IF NOT EXISTS public.orders (
   cryptoDiscount NUMERIC NOT NULL,
   shippingFee NUMERIC NOT NULL,
   total NUMERIC NOT NULL,
+  btcamount NUMERIC,            -- exact BTC amount expected (automatic BTC payments)
+  btctxid TEXT,                 -- matched blockchain transaction
+  paidat TIMESTAMP WITH TIME ZONE,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
 -- Enable RLS on orders
 ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
 
--- Allow public read orders
+-- Temporary open policies — supabase_admin_auth.sql closes these so customer
+-- addresses and phone numbers are not readable with the public anon key.
+DROP POLICY IF EXISTS "Allow public read orders" ON public.orders;
 CREATE POLICY "Allow public read orders" ON public.orders
   FOR SELECT USING (true);
 
--- Allow public write orders
+DROP POLICY IF EXISTS "Allow public write orders" ON public.orders;
 CREATE POLICY "Allow public write orders" ON public.orders
   FOR ALL USING (true);
 
@@ -171,7 +183,12 @@ VALUES
   ('video-reviews', 'video-reviews', true)
 ON CONFLICT (id) DO NOTHING;
 
--- Storage object policies (ensure objects have public read/write permission)
+-- Storage object policies — temporary, replaced by supabase_admin_auth.sql
+DROP POLICY IF EXISTS "Storage public read"   ON storage.objects;
+DROP POLICY IF EXISTS "Storage public insert" ON storage.objects;
+DROP POLICY IF EXISTS "Storage public update" ON storage.objects;
+DROP POLICY IF EXISTS "Storage public delete" ON storage.objects;
+
 CREATE POLICY "Storage public read" ON storage.objects FOR SELECT USING (true);
 CREATE POLICY "Storage public insert" ON storage.objects FOR INSERT WITH CHECK (true);
 CREATE POLICY "Storage public update" ON storage.objects FOR UPDATE USING (true);
@@ -418,19 +435,6 @@ INSERT INTO public.products (
   FALSE, FALSE, 'Cut Mix 150 is a powerful injectable blend for cutting cycles, combining three fast-acting esters for rapid results.'
 ),
 (
-  5001, 'rad140-5001', 'RAD 140 (TESTOLONE)', 'SARMs', 'sarms-2034', 
-  'Stealth Labs USA', 'stealth-labs-usa-3071', 'Testolone (RAD-140)', 
-  'SELECTIVE ANDROGEN RECEPTOR MODULATOR', '50 TABS x 10 MG', '20–24 HOURS', 
-  'MEN 10–20 MG/DAY', 'NO', 'NO', 'NO', 'LOW', 'NO', 
-  'https://images.unsplash.com/photo-1607619056574-7b8d3ee536b2?q=80&w=800&auto=format&fit=crop', 
-  45.0, 80.0, 90.0, 160.0, 
-  ARRAY['You will save $45.00'], 
-  ARRAY['Buy 3 get 1 FREE']::TEXT[], 
-  ARRAY['Domestic & International', '-50% OFF', 'Buy 3 Get 1 FREE'], 
-  TRUE, 'https://www.dragonpharma.net/uploads/dragonpharmanet/anavar-10-lab-test-2026-03-26.webp', 
-  TRUE, TRUE, 'RAD-140 (Testolone) is a highly effective selective androgen receptor modulator popular for adding dry muscle tissue and boosting physical endurance.'
-),
-(
   5002, 'mk677-5002', 'MK 677 (IBUTAMOREN)', 'SARMs', 'sarms-2034', 
   'Stealth Labs USA', 'stealth-labs-usa-3071', 'Ibutamoren (MK-677)', 
   'GROWTH HORMONE SECRETAGOGUE', '50 TABS x 25 MG', '24 HOURS', 
@@ -444,19 +448,6 @@ INSERT INTO public.products (
   FALSE, TRUE, 'MK-677 (Ibutamoren) acts as a potent growth hormone secretagogue, increasing IGF-1 levels to promote appetite, sleep quality, and muscle recovery.'
 ),
 (
-  6001, 'sildenafil-6001', 'VIAGRA (SILDENAFIL 100)', 'Sexual Health', 'sexual-health-415', 
-  'Generic Asia', 'generic-asia-3391', 'Sildenafil Citrate', 
-  'PDE5 INHIBITOR', '30 TABS x 100 MG', '4 HOURS', 
-  '50–100 MG BEFORE ACTIVITY', 'NO', 'NO', 'NO (LOWERS BP)', 'NO', 'NO', 
-  'https://images.unsplash.com/photo-1550572017-edd951b55104?q=80&w=800&auto=format&fit=crop', 
-  20.0, 35.0, 40.0, 70.0, 
-  ARRAY['You will save $20.00'], 
-  ARRAY[]::TEXT[], 
-  ARRAY['Domestic & International', '-50% OFF'], 
-  TRUE, 'https://www.dragonpharma.net/uploads/dragonpharmanet/anavar-10-lab-test-2026-03-26.webp', 
-  TRUE, TRUE, 'Sildenafil Citrate is the active compound in Viagra, widely used to treat erectile dysfunction and enhance sexual performance and recovery times.'
-),
-(
   6002, 'tadalafil-6002', 'CIALIS (TADALAFIL 20)', 'Sexual Health', 'sexual-health-415', 
   'Generic Asia', 'generic-asia-3391', 'Tadalafil', 
   'PDE5 INHIBITOR', '30 TABS x 20 MG', '17.5 HOURS', 
@@ -468,19 +459,6 @@ INSERT INTO public.products (
   ARRAY['Domestic & International'], 
   FALSE, NULL, 
   FALSE, FALSE, 'Tadalafil (Cialis) is a long-lasting PDE5 inhibitor providing support for erectile dysfunction and workout pumps for up to 36 hours.'
-),
-(
-  7001, 'clomid-7001', 'CLOMID 50', 'Post-Cycle Therapy (PCT)', 'post-cycle-therapy-3855', 
-  'Axiolabs', 'axiolabs-2078', 'Clomiphene Citrate', 
-  'SERM (ESTROGEN RECEPTOR ANTAGONIST)', '50 PILLS x 50 MG', '5–7 DAYS', 
-  '50–100 MG/DAY', 'NO', 'NO', 'NO', 'NO', 'NO', 
-  'https://images.unsplash.com/photo-1550572017-edd951b55104?q=80&w=800&auto=format&fit=crop', 
-  30.0, 55.0, NULL, NULL, 
-  ARRAY[]::TEXT[], 
-  ARRAY[]::TEXT[], 
-  ARRAY['Domestic & International'], 
-  TRUE, 'https://www.dragonpharma.net/uploads/dragonpharmanet/anavar-10-lab-test-2026-03-26.webp', 
-  TRUE, TRUE, 'Clomiphene Citrate (Clomid) stimulates natural testosterone production following an anabolic steroid cycle to prevent low-testosterone symptoms.'
 ),
 (
   7002, 'nolvadex-7002', 'NOLVADEX 20', 'Post-Cycle Therapy (PCT)', 'post-cycle-therapy-3855', 
@@ -522,19 +500,6 @@ INSERT INTO public.products (
   FALSE, FALSE, 'Premium sports multivitamin supplying all key micronutrients for metabolic support, muscle repair, and immune system strength.'
 ),
 (
-  9001, 'beginner-bulk-9001', 'BEGINNER BULKING CYCLE', 'Steroid Cycles', 'cycles-1933', 
-  'Dragon Pharma', 'buy-2194', 'Test Cypionate / Dianabol / Arimidex / Nolvadex', 
-  'COMPLETE BULKING STACK', '12-WEEK CYCLE KIT', 'MULTIPLE', 
-  'FOLLOW INCLUDED GUIDE', 'YES (POSSIBLE)', 'MODERATE', 'YES (MONITOR BP)', 'YES (ORAL DIANABOL)', 'YES (CONTROLLED)', 
-  'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?q=80&w=800&auto=format&fit=crop', 
-  180.0, 290.0, 360.0, 580.0, 
-  ARRAY['You will save $180.00'], 
-  ARRAY[]::TEXT[], 
-  ARRAY['Domestic & International', '-50% OFF', 'Best Value'], 
-  TRUE, 'https://www.dragonpharma.net/uploads/dragonpharmanet/anavar-10-lab-test-2026-03-26.webp', 
-  TRUE, TRUE, 'The ultimate 12-week starter cycle designed to pack on massive size. Includes Testosterone Cypionate, Dianabol, aromatase inhibitors, and PCT recovery medication.'
-),
-(
   9002, 'advanced-cut-9002', 'ADVANCED CUTTING CYCLE', 'Steroid Cycles', 'cycles-1933', 
   'Dragon Pharma', 'buy-2194', 'Test Propionate / Tren Acetate / Winstrol / Clenbuterol', 
   'COMPLETE CUTTING STACK', '10-WEEK CYCLE KIT', 'MULTIPLE', 
@@ -546,7 +511,6 @@ INSERT INTO public.products (
   ARRAY['Domestic & International', 'Highly Potent'], 
   TRUE, 'https://www.dragonpharma.net/uploads/dragonpharmanet/anavar-10-lab-test-2026-03-26.webp', 
   FALSE, TRUE, 'A professional 10-week cutting protocol engineered to shred body fat while maintaining dry muscle mass. Includes Testosterone, Trenbolone, Stanozolol, and Clenbuterol.'
-)
 )
 ON CONFLICT (id) DO NOTHING;
 
@@ -594,10 +558,12 @@ CREATE TABLE IF NOT EXISTS public.contact_messages (
 ALTER TABLE public.contact_messages ENABLE ROW LEVEL SECURITY;
 
 -- Allow public write access to contact_messages (to submit the form)
+DROP POLICY IF EXISTS "Allow public insert contact_messages" ON public.contact_messages;
 CREATE POLICY "Allow public insert contact_messages" ON public.contact_messages
   FOR INSERT WITH CHECK (true);
 
--- Allow authenticated read access to contact_messages
+-- Allow authenticated read access — narrowed to admins by supabase_admin_auth.sql
+DROP POLICY IF EXISTS "Allow authenticated read contact_messages" ON public.contact_messages;
 CREATE POLICY "Allow authenticated read contact_messages" ON public.contact_messages
   FOR SELECT TO authenticated USING (true);
 

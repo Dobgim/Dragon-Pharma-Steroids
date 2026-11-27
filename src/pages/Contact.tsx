@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Clock, CheckCircle2, ShieldCheck, MessageSquare, AlertCircle, Phone, MessageCircle, Send } from 'lucide-react';
+import { Clock, CheckCircle2, ShieldCheck, MessageSquare, AlertCircle, Phone, MessageCircle, Mail } from 'lucide-react';
 import ScrollReveal from '../components/ScrollReveal';
 import { supabase } from '../lib/supabase-client';
+import { sendSiteMail, SITE_EMAIL } from '../lib/site-mail';
 
 export default function Contact() {
   const [name, setName] = useState('');
@@ -22,26 +23,11 @@ export default function Contact() {
     setError('');
 
     try {
-      // 1. Send email via Web3Forms — this is the primary delivery channel
-      const accessKey = import.meta.env.VITE_WEB3FORMS_KEY || "9ffb3a58-c45c-4a48-ae67-142b5a6d1bc3";
-      const formData = new FormData();
-      formData.append("access_key", accessKey);
-      formData.append("name", name);
-      formData.append("email", email);
-      formData.append("replyto", email);
-      formData.append("subject", `Dragon Pharma Labs Support Ticket: ${subject}`);
-      formData.append("message", `Name: ${name}\nEmail: ${email}\nOrder ID: ${orderId || 'N/A'}\nTopic: ${subject}\n\nMessage:\n${message}`);
-      formData.append("from_name", "Dragon Pharma Labs Support Desk");
-
-      const res = await fetch("https://api.web3forms.com/submit", {
-        method: "POST",
-        body: formData
-      });
-
-      const resData = await res.json();
-
-      if (!resData.success) {
-        throw new Error(resData.message || "Failed to send your message. Please try again.");
+      // 1. Email the store + send the customer a confirmation, both from
+      //    info@pepticorepharmalabs.com (send-mail.php on the server).
+      const mailed = await sendSiteMail({ type: 'contact', name, email, orderId, subject, message });
+      if (!mailed) {
+        throw new Error(`We couldn't send your message right now. Please try again, or email us directly at ${SITE_EMAIL}.`);
       }
 
       // 2. Try saving to Supabase (non-critical — never blocks success)
@@ -57,7 +43,7 @@ export default function Contact() {
         console.warn('Could not log ticket to Supabase (non-critical):', dbErr);
       }
 
-      // 3. Only reach here if Web3Forms confirmed success
+      // 3. Only reach here once the message was delivered
       setSuccess(true);
       setName('');
       setEmail('');
@@ -100,22 +86,9 @@ export default function Contact() {
               <Phone className="text-primary-500" size={18} /> Talk To Us Directly
             </h2>
             <div className="space-y-3">
-              {/* Call */}
-              <a
-                href="tel:+15012911218"
-                className="flex items-center gap-3 px-4 py-3 rounded-2xl border border-brand-border hover:border-primary-500 hover:bg-primary-50/40 transition-colors group"
-              >
-                <span className="w-10 h-10 rounded-full bg-primary-100 text-primary-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                  <Phone size={18} />
-                </span>
-                <span>
-                  <span className="block text-[10px] uppercase tracking-wider font-extrabold text-brand-muted">Call Us</span>
-                  <span className="block text-sm font-black text-brand-text">+1 (501) 291-1218</span>
-                </span>
-              </a>
               {/* WhatsApp Orders */}
               <a
-                href="https://wa.me/18022245918?text=Hi%2C%20I%27d%20like%20to%20place%20an%20order."
+                href="https://wa.me/447348150471?text=Hi%2C%20I%27d%20like%20to%20place%20an%20order."
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-3 px-4 py-3 rounded-2xl border border-emerald-200 bg-emerald-50/40 hover:border-emerald-500 hover:bg-emerald-50 transition-colors group"
@@ -125,22 +98,20 @@ export default function Contact() {
                 </span>
                 <span>
                   <span className="block text-[10px] uppercase tracking-wider font-extrabold text-emerald-700">Order on WhatsApp</span>
-                  <span className="block text-sm font-black text-brand-text">+1 (802) 224-5918</span>
+                  <span className="block text-sm font-black text-brand-text">+44 7348 150471</span>
                 </span>
               </a>
-              {/* Telegram */}
+              {/* Email */}
               <a
-                href="https://t.me/Dragonpharmalab"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-3 px-4 py-3 rounded-2xl border border-sky-200 bg-sky-50/40 hover:border-sky-500 hover:bg-sky-50 transition-colors group"
+                href="mailto:info@pepticorepharmalabs.com"
+                className="flex items-center gap-3 px-4 py-3 rounded-2xl border border-brand-border hover:border-primary-500 hover:bg-primary-50/40 transition-colors group"
               >
-                <span className="w-10 h-10 rounded-full bg-sky-100 text-sky-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                  <Send size={18} />
+                <span className="w-10 h-10 rounded-full bg-primary-100 text-primary-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <Mail size={18} />
                 </span>
                 <span>
-                  <span className="block text-[10px] uppercase tracking-wider font-extrabold text-sky-700">Chat on Telegram</span>
-                  <span className="block text-sm font-black text-brand-text">@Dragonpharmalab</span>
+                  <span className="block text-[10px] uppercase tracking-wider font-extrabold text-brand-muted">Email Us</span>
+                  <span className="block text-sm font-black text-brand-text break-all">info@pepticorepharmalabs.com</span>
                 </span>
               </a>
             </div>
@@ -157,7 +128,7 @@ export default function Contact() {
               </p>
               <ul className="space-y-2 pl-4 list-disc">
                 <li><strong>Order Inquiries:</strong> Typically answered within 1–2 hours.</li>
-                <li><strong>Payment Confirmations:</strong> Automated for crypto; bank wire verification takes 12–24 hours.</li>
+                <li><strong>Payment Confirmations:</strong> Automated for Bitcoin; Apple Pay, card, Zelle, Chime and Cash App payments are confirmed within 12–24 hours.</li>
                 <li><strong>General Questions:</strong> Replied within 6–12 hours.</li>
               </ul>
             </div>
