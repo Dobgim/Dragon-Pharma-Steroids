@@ -83,7 +83,7 @@ export default function Footer() {
                   href="https://wa.me/447348150471?text=Hi%2C%20I%27d%20like%20to%20place%20an%20order."
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-2 text-sm text-white/70 hover:text-emerald-400 transition-colors"
+                  className="flex items-center gap-2 text-xs sm:text-sm text-white/70 hover:text-emerald-400 transition-colors"
                 >
                   <MessageCircle size={14} className="text-emerald-400 shrink-0" />
                   <span className="font-semibold">WhatsApp Orders: +44 7348 150471</span>
@@ -129,6 +129,7 @@ export default function Footer() {
               <ul className="space-y-2">
                 {[
                   { label: 'About Us', to: '/info/about-us' },
+                  { label: 'Blog & Articles', to: '/blog' },
                   { label: 'Shipping Info', to: '/info/shipping' },
                   { label: 'Guarantees', to: '/info/guarantees' },
                   { label: 'Privacy Policy', to: '/info/privacy-policy' },

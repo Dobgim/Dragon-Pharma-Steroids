@@ -15,7 +15,7 @@ import { supabase } from '../lib/supabase-client';
 import PaymentLogo, { PaymentBadge } from '../components/PaymentLogo';
 import BtcPaymentPanel from '../components/BtcPaymentPanel';
 import { sendSiteMail, SITE_NAME } from '../lib/site-mail';
-import { BTC_ADDRESS, fetchBtcPrice, usdToOrderSats, satsToBtc } from '../lib/btc';
+import { fetchBtcPrice, usdToOrderSats, satsToBtc } from '../lib/btc';
 import { orderToDb, type Order } from '../lib/orders';
 
 type CheckoutStep = 'cart' | 'shipping' | 'payment' | 'success';
@@ -30,14 +30,6 @@ const PAYMENT_OPTIONS: { id: PaymentMethod; label: string; ring: string }[] = [
   { id: 'cashapp', label: 'Cash App', ring: 'border-green-500 bg-green-50/30 ring-green-500' },
 ];
 
-const PAYMENT_LABELS: Record<PaymentMethod, string> = {
-  bitcoin: 'Bitcoin (BTC)',
-  applepay: 'Apple Pay',
-  card: 'Credit Card',
-  zelle: 'Zelle',
-  chime: 'Chime',
-  cashapp: 'Cash App',
-};
 
 export default function CartPage() {
   const { state, removeItem, updateQty, clearCart, totalItems, totalPrice } = useCart();
@@ -176,14 +168,8 @@ export default function CartPage() {
       const { error: dbError } = await supabase.from('orders').insert([orderToDb(newOrder)]);
       if (dbError) console.warn('Could not save order to Supabase:', dbError.message);
 
-      // 3. Email the customer their receipt + send the store a copy (from info@ via send-mail.php)
-      const mailed = await sendSiteMail({
-        type: 'order',
-        order: newOrder,
-        paymentLabel: PAYMENT_LABELS[paymentMethod],
-        btcAddress: btcSats ? BTC_ADDRESS : null,
-        btcAmount: btcSats ? satsToBtc(btcSats) : null,
-      });
+      // 3. Email the customer their receipt + send the store a copy (from info@ via the send-mail Supabase function)
+      const mailed = await sendSiteMail({ type: 'order', orderId: newOrder.id });
       if (!mailed) console.warn('Order emails could not be sent.');
 
       // 4. Show success screen and clear cart

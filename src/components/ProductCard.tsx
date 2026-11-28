@@ -51,13 +51,13 @@ export default function ProductCard({ product, size = 'sm' }: ProductCardProps) 
           )}
           {(product.ribbons.includes('Buy 3 Get 1 FREE') || product.categorySlug === 'orals-380' || product.categorySlug === 'injectables-391') && (
             <div 
-              className="text-white text-[10px] font-black py-1 pl-3 pr-4 shadow-sm select-none animate-pulse"
+              className="text-white text-[10px] font-black py-0.5 px-2.5 shadow-sm select-none animate-pulse max-w-[90%] truncate"
               style={{
                 background: '#c93b3b',
                 clipPath: 'polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%)',
               }}
             >
-              Buy 3 and get '{product.name}' for FREE
+              Buy 3 Get 1 FREE
             </div>
           )}
         </div>
@@ -65,9 +65,12 @@ export default function ProductCard({ product, size = 'sm' }: ProductCardProps) 
           src={product.image}
           alt={product.name}
           loading="lazy"
-          className="w-full h-full object-contain p-4 group-hover:scale-105 transition-transform duration-500"
+          decoding="async"
+          className="w-full h-full object-contain p-2 sm:p-4 group-hover:scale-105 transition-transform duration-500"
           onError={(e) => {
-            (e.target as HTMLImageElement).src = `https://via.placeholder.com/256x256/f8ebea/b54444?text=${encodeURIComponent(product.name.slice(0, 2))}`;
+            const target = e.target as HTMLImageElement;
+            target.onerror = null;
+            target.src = '/products/placeholder.svg';
           }}
         />
       </Link>

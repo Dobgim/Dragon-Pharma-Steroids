@@ -44,15 +44,7 @@ export default function BtcPaymentPanel({ orderId, orderDate, sats, usdTotal, cu
       if (!notified.current) {
         notified.current = true;
         // Server re-checks the transaction on the blockchain before emailing.
-        sendSiteMail({
-          type: 'btc_paid',
-          orderId,
-          txid: found.txid,
-          sats,
-          usdTotal,
-          email: customerEmail,
-          name: customerName,
-        });
+        sendSiteMail({ type: 'btc_paid', orderId, txid: found.txid });
       }
     };
 

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Clock, CheckCircle2, ShieldCheck, MessageSquare, AlertCircle, Phone, MessageCircle, Mail } from 'lucide-react';
 import ScrollReveal from '../components/ScrollReveal';
-import { supabase } from '../lib/supabase-client';
 import { sendSiteMail, SITE_EMAIL } from '../lib/site-mail';
 
 export default function Contact() {
@@ -24,24 +23,12 @@ export default function Contact() {
 
     try {
       // 1. Email the store + send the customer a confirmation, both from
-      //    info@pepticorepharmalabs.com (send-mail.php on the server).
+      //    info@pepticorepharmalabs.com (send-mail Supabase function).
       const mailed = await sendSiteMail({ type: 'contact', name, email, orderId, subject, message });
       if (!mailed) {
         throw new Error(`We couldn't send your message right now. Please try again, or email us directly at ${SITE_EMAIL}.`);
       }
 
-      // 2. Try saving to Supabase (non-critical — never blocks success)
-      try {
-        await supabase.from('contact_messages').insert([{
-          name,
-          email,
-          order_id: orderId || null,
-          subject,
-          message,
-        }]);
-      } catch (dbErr) {
-        console.warn('Could not log ticket to Supabase (non-critical):', dbErr);
-      }
 
       // 3. Only reach here once the message was delivered
       setSuccess(true);

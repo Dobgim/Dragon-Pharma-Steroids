@@ -30,6 +30,7 @@ const navItems: NavMenuItem[] = [
     children: brands.map(b => ({ label: b.name, to: `/${b.slug}` })),
   },
   { label: 'Lab Tested', to: '/lab-tested-3525' },
+  { label: 'Blog', to: '/blog' },
   { label: 'Reviews', to: '/reviews' },
   { label: 'FAQ', to: '/faq' },
   { label: 'Contact Us', to: '/contact' },
@@ -124,7 +125,7 @@ export default function Header() {
       {/* ── Main Header ────────────────────────────── */}
       <header
         className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-          scrolled ? 'bg-white shadow-brand-md' : 'bg-white border-b border-brand-border'
+          scrolled ? 'bg-white/85 backdrop-blur-md shadow-brand-md border-b border-brand-border/60' : 'bg-white/90 backdrop-blur-md border-b border-brand-border/70'
         }`}
         style={{ height: 64 }}
       >
