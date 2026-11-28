@@ -8,25 +8,26 @@ import {
   CheckCircle,
   Percent,
   CreditCard,
-  Loader2
+  Loader2,
+  ClipboardList,
+  Mail
 } from 'lucide-react';
 import { useCart, type Warehouse } from '../context/CartContext';
 import { supabase } from '../lib/supabase-client';
 import PaymentLogo, { PaymentBadge } from '../components/PaymentLogo';
 import BtcPaymentPanel from '../components/BtcPaymentPanel';
+import { UsFlagIcon, GlobeIcon } from '../components/PaymentLogos';
 import { sendSiteMail, SITE_NAME } from '../lib/site-mail';
 import { fetchBtcPrice, usdToOrderSats, satsToBtc } from '../lib/btc';
 import { orderToDb, type Order } from '../lib/orders';
 
 type CheckoutStep = 'cart' | 'shipping' | 'payment' | 'success';
-type PaymentMethod = 'bitcoin' | 'applepay' | 'card' | 'zelle' | 'chime' | 'cashapp';
+type PaymentMethod = 'bitcoin' | 'applepay' | 'zelle' | 'cashapp';
 
 const PAYMENT_OPTIONS: { id: PaymentMethod; label: string; ring: string }[] = [
   { id: 'bitcoin', label: 'Bitcoin', ring: 'border-amber-500 bg-amber-50/30 ring-amber-500' },
   { id: 'applepay', label: 'Apple Pay', ring: 'border-slate-800 bg-slate-900/5 ring-slate-800' },
-  { id: 'card', label: 'Credit Card', ring: 'border-primary-500 bg-primary-50/40 ring-primary-500' },
   { id: 'zelle', label: 'Zelle', ring: 'border-violet-500 bg-violet-50/30 ring-violet-500' },
-  { id: 'chime', label: 'Chime', ring: 'border-emerald-500 bg-emerald-50/30 ring-emerald-500' },
   { id: 'cashapp', label: 'Cash App', ring: 'border-green-500 bg-green-50/30 ring-green-500' },
 ];
 
@@ -266,7 +267,7 @@ export default function CartPage() {
                           {item.product.name}
                         </Link>
                         <span className="inline-block text-[10px] font-black text-primary-500 bg-primary-50 border border-primary-100 rounded-md px-1.5 py-0.5 mt-1">
-                          {item.warehouse === 'usa' ? '🇺🇸 US Domestic' : '🌏 International'}
+                          {item.warehouse === 'usa' ? <><UsFlagIcon className="w-3.5 h-2.5 inline-block align-[-1px] mr-1" />US Domestic</> : <><GlobeIcon className="w-3 h-3 inline-block align-[-2px] mr-1" />International</>}
                         </span>
                       </div>
 
@@ -612,7 +613,7 @@ export default function CartPage() {
               </h2>
 
               {/* Payment Methods Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {PAYMENT_OPTIONS.map(opt => (
                   <button
                     key={opt.id}
@@ -679,7 +680,7 @@ export default function CartPage() {
                 <div className="border border-blue-200 bg-blue-50/30 rounded-2xl p-5 space-y-4">
                   {/* Header */}
                   <div className="flex gap-3 items-start pb-3 border-b border-blue-200">
-                    <span className="w-6 h-6 bg-blue-500 text-white font-black text-xs rounded-full flex items-center justify-center shrink-0 mt-0.5">📋</span>
+                    <span className="w-6 h-6 bg-blue-500 text-white rounded-full flex items-center justify-center shrink-0 mt-0.5"><ClipboardList size={13} /></span>
                     <div>
                       <h4 className="font-bold text-sm text-brand-text flex items-center flex-wrap">
                         <PaymentBadge method={paymentMethod} size={18} /> <span className="ml-1">— Order Summary</span>
@@ -728,7 +729,7 @@ export default function CartPage() {
                           <div className="flex-grow min-w-0">
                             <span className="font-bold text-xs text-brand-text block truncate">{item.product.name}</span>
                             <span className="text-[10px] text-brand-muted">
-                              Qty: {item.quantity} • {item.warehouse === 'usa' ? '🇺🇸 US Hub' : '🌏 Intl Hub'}
+                              Qty: {item.quantity} • {item.warehouse === 'usa' ? <><UsFlagIcon className="w-3.5 h-2.5 inline-block align-[-1px] mr-1" />US Hub</> : <><GlobeIcon className="w-3 h-3 inline-block align-[-2px] mr-1" />Intl Hub</>}
                             </span>
                           </div>
                           <span className="font-extrabold text-xs text-brand-text shrink-0">${(item.unitPrice * item.quantity).toFixed(2)}</span>
@@ -774,7 +775,7 @@ export default function CartPage() {
 
                   {/* What happens next */}
                   <div className="flex gap-2 items-start text-[11px] text-blue-700 bg-blue-100/60 rounded-xl px-3 py-2.5">
-                    <span className="shrink-0 mt-0.5">📧</span>
+                    <Mail size={14} className="shrink-0 mt-0.5" />
                     <span>After submitting, our team will email you at <strong>{shippingForm.email}</strong> with the exact account details for your chosen payment method. Simply send the payment and your order ships!</span>
                   </div>
                 </div>

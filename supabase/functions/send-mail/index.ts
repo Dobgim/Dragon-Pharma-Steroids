@@ -90,7 +90,7 @@ const row = (label: string, value: string, bold = false) => {
 };
 
 const PAYMENT_LABELS: Record<string, string> = {
-  bitcoin: 'Bitcoin (BTC)', applepay: 'Apple Pay', card: 'Credit Card', zelle: 'Zelle', chime: 'Chime', cashapp: 'Cash App',
+  bitcoin: 'Bitcoin (BTC)', applepay: 'Apple Pay', zelle: 'Zelle', cashapp: 'Cash App',
 };
 
 // deno-lint-ignore no-explicit-any

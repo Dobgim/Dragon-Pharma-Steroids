@@ -1,25 +1,18 @@
 // Real brand logos for each payment method (SVGs live in public/payments/).
 
-export type PaymentMethodId = 'bitcoin' | 'applepay' | 'card' | 'zelle' | 'chime' | 'cashapp';
+export type PaymentMethodId = 'bitcoin' | 'applepay' | 'zelle' | 'cashapp';
 
 const PAYMENT_LABELS: Record<string, string> = {
   bitcoin: 'Bitcoin',
   applepay: 'Apple Pay',
-  card: 'Credit Card',
   zelle: 'Zelle',
-  chime: 'Chime',
   cashapp: 'Cash App',
-  // Legacy methods — kept only so old orders still display a name.
-  bank: 'Bank Transfer',
-  paypal: 'PayPal',
 };
 
 const LOGOS: Record<string, string[]> = {
   bitcoin: ['/payments/bitcoin.svg'],
   applepay: ['/payments/applepay.svg'],
-  card: ['/payments/visa.svg', '/payments/mastercard.svg'],
   zelle: ['/payments/zelle.svg'],
-  chime: ['/payments/chime.svg'],
   cashapp: ['/payments/cashapp.svg'],
 };
 

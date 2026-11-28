@@ -115,7 +115,7 @@ export default function Contact() {
               </p>
               <ul className="space-y-2 pl-4 list-disc">
                 <li><strong>Order Inquiries:</strong> Typically answered within 1–2 hours.</li>
-                <li><strong>Payment Confirmations:</strong> Automated for Bitcoin; Apple Pay, card, Zelle, Chime and Cash App payments are confirmed within 12–24 hours.</li>
+                <li><strong>Payment Confirmations:</strong> Automated for Bitcoin; Apple Pay, Zelle and Cash App payments are confirmed within 12–24 hours.</li>
                 <li><strong>General Questions:</strong> Replied within 6–12 hours.</li>
               </ul>
             </div>

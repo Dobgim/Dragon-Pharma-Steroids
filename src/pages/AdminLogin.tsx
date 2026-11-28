@@ -239,7 +239,7 @@ export default function AdminLogin() {
           color: 'rgba(148,163,184,0.5)', fontSize: '12px',
           display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px'
         }}>
-          🔒 Secure Admin Access · PeptiCore Pharma Labs © {new Date().getFullYear()}
+          <Lock size={12} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: '4px' }} />Secure Admin Access · PeptiCore Pharma Labs © {new Date().getFullYear()}
         </p>
       </div>
 

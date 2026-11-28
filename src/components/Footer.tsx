@@ -43,7 +43,7 @@ export default function Footer() {
                 { icon: <Truck size={20} />, title: 'Fast & Discreet', desc: 'Worldwide shipping in 2–5 days' },
                 { icon: <Shield size={20} />, title: '100% Guarantee', desc: 'Guaranteed delivery or reship' },
                 { icon: <FlaskConical size={20} />, title: 'Lab Verified', desc: 'Independent 3rd-party testing' },
-                { icon: <Lock size={20} />, title: 'Secure Payment', desc: 'Bitcoin, card, Apple Pay, Zelle, Chime & Cash App' },
+                { icon: <Lock size={20} />, title: 'Secure Payment', desc: 'Bitcoin, Apple Pay, Zelle & Cash App' },
               ].map(item => (
                 <div key={item.title} className="flex items-start gap-3">
                   <div className="text-primary-400 mt-0.5 shrink-0">{item.icon}</div>

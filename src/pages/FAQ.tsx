@@ -43,7 +43,7 @@ const faqData: FAQGroup[] = [
     items: [
       {
         q: 'What payment methods do you accept?',
-        a: 'We accept Bitcoin (BTC), Apple Pay, Credit Cards (Visa, Mastercard), Zelle, Chime and Cash App.'
+        a: 'We accept Bitcoin (BTC), Apple Pay, Zelle and Cash App.'
       },
       {
         q: 'Why should I pay with Cryptocurrency?',

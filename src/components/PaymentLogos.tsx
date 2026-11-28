@@ -35,32 +35,7 @@ export function ApplePayLogo({ className = 'w-9 h-7' }: IconProps) {
   );
 }
 
-// ── Official Bank Transfer / Wire Logo ─────────────────────────
-export function BankTransferLogo({ className = 'w-7 h-7' }: IconProps) {
-  return (
-    <svg viewBox="0 0 32 32" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect width="32" height="32" rx="7" fill="#1E3A8A" />
-      <path d="M16 6.5L25 11v1.5H7V11L16 6.5z" fill="#93C5FD" />
-      <rect x="9" y="14" width="2.5" height="7" rx="0.5" fill="#BFDBFE" />
-      <rect x="14.75" y="14" width="2.5" height="7" rx="0.5" fill="#BFDBFE" />
-      <rect x="20.5" y="14" width="2.5" height="7" rx="0.5" fill="#BFDBFE" />
-      <rect x="6.5" y="22" width="19" height="2.5" rx="0.5" fill="#93C5FD" />
-    </svg>
-  );
-}
 
-// ── Official Credit Card (Visa / Mastercard) Logo ─────────────
-export function CreditCardLogo({ className = 'w-8 h-6' }: IconProps) {
-  return (
-    <svg viewBox="0 0 38 28" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect width="38" height="28" rx="6" fill="#0F172A" />
-      <rect y="5" width="38" height="5" fill="#334155" />
-      <circle cx="25" cy="18" r="5" fill="#EB001B" />
-      <circle cx="29" cy="18" r="5" fill="#F79E1B" fillOpacity="0.85" />
-      <rect x="5" y="16" width="6" height="4.5" rx="1" fill="#E2E8F0" />
-    </svg>
-  );
-}
 
 // ── Official Zelle Logo ───────────────────────────────────────
 export function ZelleLogo({ className = 'w-7 h-7' }: IconProps) {
@@ -73,43 +48,7 @@ export function ZelleLogo({ className = 'w-7 h-7' }: IconProps) {
   );
 }
 
-// ── Official Chime Logo ───────────────────────────────────────
-export function ChimeLogo({ className = 'w-7 h-7' }: IconProps) {
-  return (
-    <svg viewBox="0 0 32 32" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect width="32" height="32" rx="7" fill="#25C974" />
-      {/* Curved Chime C-mark */}
-      <path
-        d="M16 8C11.58 8 8 11.58 8 16c0 4.42 3.58 8 8 8 2.21 0 4.21-.9 5.66-2.34l-2.12-2.12C18.6 20.48 17.37 21 16 21c-2.76 0-5-2.24-5-5s2.24-5 5-5c1.37 0 2.6.52 3.54 1.46l2.12-2.12C20.21 8.9 18.21 8 16 8zm5.5 4.5v7h2.2v-7h-2.2z"
-        fill="#FFFFFF"
-      />
-    </svg>
-  );
-}
 
-// ── Official PayPal Logo ──────────────────────────────────────
-export function PayPalLogo({ className = 'w-7 h-7' }: IconProps) {
-  return (
-    <svg viewBox="0 0 32 32" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect width="32" height="32" rx="7" fill="#003087" />
-      {/* Back P */}
-      <path
-        d="M12.5 8h5.2c2.8 0 4.8 1.4 4.3 4.1-.4 2.8-2.4 4.4-5.1 4.4h-2.1l-1 6.5h-2.6l2.3-15z"
-        fill="#0079C1"
-      />
-      {/* Front P with transparent shadow overlap */}
-      <path
-        d="M14.8 10.5h4.9c2.6 0 4.5 1.3 4.1 3.8-.4 2.6-2.2 4.1-4.8 4.1h-2l-.9 6.1h-2.5l2.2-14z"
-        fill="#00457C"
-        opacity="0.5"
-      />
-      <path
-        d="M13.8 11.8h4.8c2.4 0 4.2 1.2 3.8 3.5-.4 2.4-2.1 3.8-4.5 3.8h-1.9l-.9 5.7h-2.4l2.1-13z"
-        fill="#0079C1"
-      />
-    </svg>
-  );
-}
 
 // ── Official Cash App Logo ────────────────────────────────────
 export function CashAppLogo({ className = 'w-7 h-7' }: IconProps) {
