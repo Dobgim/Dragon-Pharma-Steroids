@@ -21,7 +21,7 @@ import {
   Package,
   Check,
 } from 'lucide-react';
-import { getStoredProducts, products as defaultProducts, categories, type Product } from '../lib/products-data';
+import { getStoredProducts, categories, type Product } from '../lib/products-data';
 import { newsItems } from '../lib/news-data';
 import ProductCard from '../components/ProductCard';
 import ScrollReveal from '../components/ScrollReveal';
@@ -773,7 +773,7 @@ export default function Home() {
           </ScrollReveal>
 
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-            {defaultProducts.slice(4, 14).map((product, idx) => (
+            {productsList.slice(4, 14).map((product, idx) => (
               <ScrollReveal key={product.id} delay={idx * 40}>
                 <Link
                   to={`/${product.categorySlug}/${product.slug}`}

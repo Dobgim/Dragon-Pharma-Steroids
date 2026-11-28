@@ -16,7 +16,7 @@ import {
   Package,
 } from 'lucide-react';
 import { newsItems } from '../lib/news-data';
-import { products as allProducts } from '../lib/products-data';
+import { getStoredProducts } from '../lib/products-data';
 import ScrollReveal from '../components/ScrollReveal';
 
 const FALLBACK_BLOG_IMG = '/products/placeholder.svg';
@@ -33,7 +33,7 @@ export default function BlogPost() {
   // Related products
   const relatedProducts = useMemo(() => {
     if (!post?.relatedProductSlugs || post.relatedProductSlugs.length === 0) return [];
-    return allProducts.filter(p => post.relatedProductSlugs?.includes(p.slug));
+    return getStoredProducts().filter(p => post.relatedProductSlugs?.includes(p.slug));
   }, [post]);
 
   // Other related posts

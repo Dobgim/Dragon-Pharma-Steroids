@@ -6,9 +6,10 @@ import {
   DollarSign, Users, Box, Save, Bell, Menu, Video, Star, Film
 } from 'lucide-react';
 import {
-  getStoredProducts, addProduct, updateProduct, deleteProduct,
+  getStoredProducts, addProduct, updateProduct, deleteProduct, fetchProductsFromSupabase,
   type Product,
 } from '../lib/products-data';
+import { notifyNewProduct } from '../lib/site-mail';
 import {
   getVideoReviews, type VideoReview,
   addVideoReview, deleteVideoReview, uploadReviewVideo
@@ -912,6 +913,7 @@ export default function AdminDashboard() {
     if (!authChecked) return;
 
     setProducts(getStoredProducts());
+    fetchProductsFromSupabase(true).then(list => { if (list) setProducts(list); });
     setVideoReviews(getVideoReviews());
 
     // Sync orders from Supabase
@@ -1031,10 +1033,14 @@ export default function AdminDashboard() {
       // 3. Save to database
       if (id !== undefined) {
         await updateProduct(id, updatedData);
-        showToast('Product updated successfully!');
+        showToast('Product updated — the website now shows the changes.');
       } else {
-        await addProduct(updatedData);
-        showToast('Product added successfully!');
+        const created = await addProduct(updatedData);
+        showToast('Product added to the website. Notifying customers…');
+        notifyNewProduct(created.id).then(res => {
+          if (res.ok) showToast(`New product published — ${res.sent} customer${res.sent === 1 ? '' : 's'} notified by email.`);
+          else showToast(`Product published, but customer emails failed: ${res.message}`, 'error');
+        });
       }
       setProducts(getStoredProducts());
       setEditingProduct(null);
@@ -1050,10 +1056,10 @@ export default function AdminDashboard() {
       await deleteProduct(id);
       setProducts(getStoredProducts());
       setDeletingProduct(null);
-      showToast('Product deleted.', 'error');
+      showToast('Product deleted from the website.');
     } catch (err: any) {
       console.error(err);
-      showToast('Failed to delete product', 'error');
+      showToast(err.message || 'Failed to delete product', 'error');
     }
   };
 

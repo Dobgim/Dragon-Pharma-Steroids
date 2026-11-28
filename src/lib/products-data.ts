@@ -35,95 +35,6 @@ export interface Product {
 
 export const products: Product[] = [
   {
-    id: 2807,
-    slug: 'dianabol-2807',
-    name: 'DIANABOL 20',
-    category: 'Oral Anabolic Steroids',
-    categorySlug: 'orals-380',
-    brand: 'Dragon Pharma',
-    brandSlug: 'buy-2194',
-    substance: 'Methandrostanolone',
-    classification: 'ANDROGEN; ANABOLIC STEROID',
-    form: '100 PILLS x 20 MG',
-    halfLife: '3.2–4.5 HOURS',
-    dosage: 'MEN 20 MG/DAY',
-    acne: 'YES',
-    waterRetention: 'HIGH',
-    hbp: 'YES',
-    hepatotoxicity: 'YES',
-    aromatization: 'HIGH',
-    image: '/products/2807.svg',
-    intPrice: 28.5,
-    usaPrice: 58,
-    intOriginalPrice: 57,
-    usaOriginalPrice: 116,
-    discounts: ['You will save $28.50'],
-    suggestions: [],
-    ribbons: ['Lab Tested', 'Domestic & International', '-50% OFF'],
-    labTested: true,
-    featured: true,
-    description: 'Dianabol 20 by Dragon Pharma is one of the most popular oral anabolic steroids. Methandrostanolone promotes rapid muscle mass and strength gains.',
-  },
-  {
-    id: 2822,
-    slug: 'winstrol-2822',
-    name: 'WINSTROL 50',
-    category: 'Oral Anabolic Steroids',
-    categorySlug: 'orals-380',
-    brand: 'Dragon Pharma',
-    brandSlug: 'buy-2194',
-    substance: 'Stanozolol',
-    classification: 'ANDROGEN; ANABOLIC STEROID',
-    form: '100 PILLS x 50 MG',
-    halfLife: '9 HOURS',
-    dosage: 'MEN 10–20 MG/DAY',
-    acne: 'YES',
-    waterRetention: 'NO',
-    hbp: 'PERHAPS',
-    hepatotoxicity: 'YES',
-    aromatization: 'NO',
-    image: '/products/2822.svg',
-    intPrice: 40,
-    usaPrice: 75,
-    intOriginalPrice: 80,
-    usaOriginalPrice: 150,
-    discounts: ['You will save $40.00'],
-    suggestions: [],
-    ribbons: ['Lab Tested', 'Domestic & International', '-50% OFF'],
-    labTested: true,
-    featured: true,
-    description: 'Winstrol 50 (Stanozolol) is a popular cutting steroid known for enhancing strength and speed without significant water retention.',
-  },
-  {
-    id: 2917,
-    slug: 'cypionat-2917',
-    name: 'CYPIONAT 250',
-    category: 'Injectable Anabolic Steroids',
-    categorySlug: 'injectables-391',
-    brand: 'Dragon Pharma',
-    brandSlug: 'buy-2194',
-    substance: 'Testosterone Cypionate',
-    classification: 'ANDROGEN; ANABOLIC STEROID; ANDROGEN ESTER',
-    form: '10 ML VIAL x 250 MG',
-    halfLife: '15–16 DAYS',
-    dosage: 'MEN 50–200 MG/WEEK',
-    acne: 'YES',
-    waterRetention: 'YES',
-    hbp: 'PERHAPS',
-    hepatotoxicity: 'NO',
-    aromatization: 'YES',
-    image: '/products/2917.svg',
-    intPrice: 26.5,
-    usaPrice: 101,
-    intOriginalPrice: 53,
-    discounts: ['You will save $26.50'],
-    suggestions: [],
-    ribbons: ['Lab Tested', 'Domestic & International', '-50% OFF'],
-    labTested: true,
-    featured: true,
-    description: 'Cypionat 250 is a long-acting testosterone ester commonly used in bulking cycles for massive muscle and strength gains.',
-  },
-  {
     id: 2916,
     slug: 'eq-2916',
     name: 'EQ 300',
@@ -150,33 +61,6 @@ export const products: Product[] = [
     labTested: true,
     featured: true,
     description: 'EQ 300 (Boldenone Undecylenate) promotes lean muscle growth and increased appetite with low estrogenic activity.',
-  },
-  {
-    id: 2918,
-    slug: 'masteron-2918',
-    name: 'MASTERON 100',
-    category: 'Injectable Anabolic Steroids',
-    categorySlug: 'injectables-391',
-    brand: 'Dragon Pharma',
-    brandSlug: 'buy-2194',
-    substance: 'Drostanolone Propionate',
-    classification: 'ANDROGEN; ANABOLIC STEROID; ANDROGEN ESTER',
-    form: '10 ML VIAL x 100 MG',
-    halfLife: '1–1.5 DAYS',
-    dosage: 'MEN 300–700 MG/WEEK',
-    acne: 'YES',
-    waterRetention: 'NO',
-    hbp: 'NO',
-    hepatotoxicity: 'LOW',
-    aromatization: 'NO',
-    image: '/products/2918.svg',
-    intPrice: 113,
-    usaPrice: 142,
-    discounts: [],
-    suggestions: ["Buy 3 and get 1 of 'Masteron 100' for FREE", 'Buy 5+ for $107.35 and save $28.25'],
-    ribbons: ['Domestic & International', "Buy 3 Get 1 FREE"],
-    labTested: false,
-    description: 'Masteron 100 (Drostanolone Propionate) is a popular cutting compound that adds hardness and definition.',
   },
   {
     id: 2919,
@@ -2161,178 +2045,148 @@ for (const [camel, db] of Object.entries(PRODUCT_CAMEL_TO_DB)) {
   PRODUCT_DB_TO_CAMEL[db] = camel;
 }
 
+// ─── Product data layer ──────────────────────────────────────────────────────
+// The Supabase `products` table is the single source of truth. Whatever the
+// admin dashboard adds, edits or deletes is exactly what the website shows.
+// The static `products` array above is only a fallback for the very first
+// paint (before the database answers) or when the database is unreachable.
+
+const CACHE_KEY = 'pc_products_v6';
+const FETCH_COOLDOWN = 5000;
+
+let memoryProducts: Product[] | null = null;
+let lastFetchTime = 0;
+let inflight: Promise<Product[] | null> | null = null;
+let liveSyncStarted = false;
+
 function dbRowToProduct(row: Record<string, unknown>): Product {
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(row)) {
-    if (key === 'created_at') continue; // skip DB-only column
-    const camelKey = PRODUCT_DB_TO_CAMEL[key] || key;
-    result[camelKey] = value;
+    if (key === 'created_at') continue; // DB-only column
+    result[PRODUCT_DB_TO_CAMEL[key] || key] = value === null ? undefined : value;
   }
   return result as unknown as Product;
 }
 
+/** camelCase -> DB columns. `undefined` becomes null so cleared fields are really cleared. */
 function productToDbRow(prod: Record<string, unknown>): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(prod)) {
-    const dbKey = PRODUCT_CAMEL_TO_DB[key] || key;
-    result[dbKey] = value;
+    if (key === 'id' || key === 'slug') continue;
+    result[PRODUCT_CAMEL_TO_DB[key] || key] = value === undefined ? null : value;
   }
   return result;
 }
 
-let lastFetchTime = 0;
-const FETCH_COOLDOWN = 10000; // 10 seconds cooldown between background refreshes
-
-export function fetchProductsFromSupabase() {
+function publish(list: Product[]) {
+  memoryProducts = list;
   if (typeof window === 'undefined') return;
-  const now = Date.now();
-  if (now - lastFetchTime < FETCH_COOLDOWN) return;
-  lastFetchTime = now;
-
-  supabase
-    .from('products')
-    .select('*')
-    .order('id', { ascending: true })
-    .then(({ data, error }) => {
-      if (error) {
-        console.error('Failed to sync products from Supabase:', error.message);
-        return;
-      }
-      if (data && data.length > 0) {
-        // Map DB lowercase columns to camelCase interface
-        const mapped = data.map(row => dbRowToProduct(row as Record<string, unknown>));
-        // Safe merge with local default products so new catalog items and local assets are preserved
-        const dbMap = new Map(mapped.map(p => [p.id, p]));
-        const merged = products.map(p => {
-          const fromDb = dbMap.get(p.id);
-          return fromDb ? { ...p, ...fromDb, image: p.image } : p;
-        });
-        localStorage.setItem('dp_products', JSON.stringify(merged));
-        window.dispatchEvent(new Event('dp_products_updated'));
-      }
-    });
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify(list)); } catch { /* storage full/blocked */ }
+  window.dispatchEvent(new Event('dp_products_updated'));
 }
 
-const CATALOG_VERSION = 'v5_peptides_verified';
+/** Re-sync open pages whenever products change (admin edits show up live). */
+function startLiveSync() {
+  if (liveSyncStarted || typeof window === 'undefined') return;
+  liveSyncStarted = true;
+  supabase
+    .channel('products-live')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => {
+      fetchProductsFromSupabase(true);
+    })
+    .subscribe();
+  window.addEventListener('focus', () => fetchProductsFromSupabase());
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') fetchProductsFromSupabase();
+  });
+}
+
+export function fetchProductsFromSupabase(force = false): Promise<Product[] | null> {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  startLiveSync();
+  if (inflight) return inflight;
+  if (!force && Date.now() - lastFetchTime < FETCH_COOLDOWN) return Promise.resolve(memoryProducts);
+  lastFetchTime = Date.now();
+
+  inflight = (async () => {
+    try {
+      const { data, error } = await supabase.from('products').select('*').order('id', { ascending: true });
+      if (error || !data) {
+        if (error) console.error('Failed to load products:', error.message);
+        return null;
+      }
+      const list = data.map(row => dbRowToProduct(row as Record<string, unknown>));
+      publish(list);
+      return list;
+    } finally {
+      inflight = null;
+    }
+  })();
+  return inflight;
+}
 
 export function getStoredProducts(): Product[] {
   if (typeof window === 'undefined') return products;
-  
-  // Enforce latest catalog version on clients
-  const storedVersion = localStorage.getItem('dp_catalog_version');
-  if (storedVersion !== CATALOG_VERSION) {
-    localStorage.setItem('dp_catalog_version', CATALOG_VERSION);
-    localStorage.setItem('dp_products', JSON.stringify(products));
-    return products;
-  }
-
-  const stored = localStorage.getItem('dp_products');
-  
-  // Trigger background revalidation fetch
-  fetchProductsFromSupabase();
-
-  if (!stored) {
-    localStorage.setItem('dp_products', JSON.stringify(products));
-    return products;
-  }
+  fetchProductsFromSupabase(); // background refresh
+  if (memoryProducts) return memoryProducts;
   try {
-    const list: Product[] = JSON.parse(stored);
-    const defaultMap = new Map(products.map(p => [p.id, p]));
-    let hasChanges = false;
-    for (let i = 0; i < list.length; i++) {
-      const def = defaultMap.get(list[i].id);
-      if (def && def.image !== list[i].image) {
-        list[i].image = def.image;
-        hasChanges = true;
-      }
+    const cached = localStorage.getItem(CACHE_KEY);
+    if (cached) {
+      memoryProducts = JSON.parse(cached);
+      return memoryProducts as Product[];
     }
-    const existingIds = new Set(list.map(p => p.id));
-    for (const p of products) {
-      if (!existingIds.has(p.id)) {
-        list.push(p);
-        existingIds.add(p.id);
-        hasChanges = true;
-      }
-    }
-    if (hasChanges) {
-      localStorage.setItem('dp_products', JSON.stringify(list));
-    }
-    return list;
-  } catch (e) {
-    return products;
-  }
+  } catch { /* ignore broken cache */ }
+  return products;
 }
 
 export function saveStoredProducts(list: Product[]) {
-  if (typeof window !== 'undefined') {
-    localStorage.setItem('dp_products', JSON.stringify(list));
-    window.dispatchEvent(new Event('dp_products_updated'));
-  }
+  publish(list);
 }
 
-export async function addProduct(prod: Omit<Product, 'id' | 'slug'>): Promise<Product> {
-  const list = getStoredProducts();
-  const nextId = list.length > 0 ? Math.max(...list.map(p => p.id)) + 1 : 1000;
-  const slug = `${prod.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${nextId}`;
-  const newProduct: Product = {
-    ...prod,
-    id: nextId,
-    slug
-  };
+const NOT_SAVED = 'The change was not saved — your admin session may have expired. Please sign out and sign in again.';
 
-  // Convert camelCase to lowercase for DB
-  const dbRow = productToDbRow(newProduct as unknown as Record<string, unknown>);
-  const { error } = await supabase.from('products').insert([dbRow]);
+export async function addProduct(prod: Omit<Product, 'id' | 'slug'>): Promise<Product> {
+  const { data: last } = await supabase.from('products').select('id').order('id', { ascending: false }).limit(1);
+  const nextId = (last && last.length > 0 ? Number(last[0].id) : 100000) + 1;
+  const slug = `${prod.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${nextId}`;
+
+  const row = { id: nextId, slug, ...productToDbRow(prod as unknown as Record<string, unknown>) };
+  const { data, error } = await supabase.from('products').insert([row]).select();
   if (error) {
     console.error('Supabase add product error:', error.message);
-    throw error;
+    throw new Error(error.message.includes('row-level security') ? NOT_SAVED : error.message);
   }
+  if (!data || data.length === 0) throw new Error(NOT_SAVED);
 
-  list.push(newProduct);
-  saveStoredProducts(list);
-  return newProduct;
+  await fetchProductsFromSupabase(true);
+  return dbRowToProduct(data[0] as Record<string, unknown>);
 }
 
 export async function updateProduct(id: number, updated: Partial<Product>): Promise<boolean> {
-  const list = getStoredProducts();
-  const idx = list.findIndex(p => p.id === id);
-  if (idx === -1) return false;
-
-  const mergedProduct = { ...list[idx], ...updated };
-
-  // Convert camelCase to lowercase for DB
-  const dbUpdated = productToDbRow(updated as Record<string, unknown>);
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('products')
-    .update(dbUpdated)
-    .eq('id', id);
-
+    .update(productToDbRow(updated as Record<string, unknown>))
+    .eq('id', id)
+    .select('id');
   if (error) {
     console.error('Supabase update product error:', error.message);
-    throw error;
+    throw new Error(error.message);
   }
+  if (!data || data.length === 0) throw new Error(NOT_SAVED);
 
-  list[idx] = mergedProduct;
-  saveStoredProducts(list);
+  await fetchProductsFromSupabase(true);
   return true;
 }
 
 export async function deleteProduct(id: number): Promise<boolean> {
-  const list = getStoredProducts();
-  const filtered = list.filter(p => p.id !== id);
-  if (filtered.length === list.length) return false;
-
-  const { error } = await supabase
-    .from('products')
-    .delete()
-    .eq('id', id);
-
+  const { data, error } = await supabase.from('products').delete().eq('id', id).select('id');
   if (error) {
     console.error('Supabase delete product error:', error.message);
-    throw error;
+    throw new Error(error.message);
   }
+  if (!data || data.length === 0) throw new Error(NOT_SAVED);
 
-  saveStoredProducts(filtered);
+  await fetchProductsFromSupabase(true);
   return true;
 }
 

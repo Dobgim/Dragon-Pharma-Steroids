@@ -239,6 +239,65 @@ async function scanPendingBtc() {
   return { checked: orders.length, paid };
 }
 
+// ── NEW PRODUCT ANNOUNCEMENT ─────────────────────────────────────────────
+async function unsubToken(email: string): Promise<string> {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(Deno.env.get('CRON_KEY') || 'pc'),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(email.toLowerCase()));
+  return Array.from(new Uint8Array(sig)).slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Every registered customer (excluding admins and anyone who unsubscribed). */
+async function announcementRecipients(): Promise<string[]> {
+  const emails = new Set<string>();
+  for (let page = 1; page <= 50; page++) {
+    const { data, error } = await db.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error || !data?.users?.length) break;
+    for (const u of data.users) if (u.email && validEmail(u.email)) emails.add(u.email.toLowerCase());
+    if (data.users.length < 1000) break;
+  }
+  const { data: admins } = await db.from('admins').select('email');
+  const { data: unsub } = await db.from('email_unsubscribes').select('email');
+  for (const r of [...(admins || []), ...(unsub || [])]) emails.delete(String(r.email).toLowerCase());
+  return [...emails];
+}
+
+async function announceProduct(productId: number, origin: string) {
+  const { data: p } = await db.from('products').select('*').eq('id', productId).maybeSingle();
+  if (!p) throw new Error('Product not found');
+  // Links/images point at the site the admin is using (custom domain or Vercel)
+  const base = /localhost|127\.0\.0\.1/.test(origin) ? SITE_URL : origin.replace(/\/$/, '');
+  const img = String(p.image || '').startsWith('http') ? p.image : `${base}${p.image || '/products/placeholder.svg'}`;
+  const link = `${base}/${p.categoryslug}/${p.slug}`;
+  const price = Number(p.usaprice || p.intprice || 0);
+  const was = Number(p.usaoriginalprice || p.intoriginalprice || 0);
+
+  const recipients = await announcementRecipients();
+  let sent = 0, failed = 0;
+  for (const email of recipients) {
+    const unsub = `${Deno.env.get('SUPABASE_URL')}/functions/v1/send-mail?unsubscribe=${encodeURIComponent(email)}&t=${await unsubToken(email)}`;
+    const html = layout(`New arrival: ${clean(p.name, 120)}`,
+      `<p style="font-size:14px;color:#3f3f46;margin:0 0 16px">A new product just landed in our store.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e4e4e7;border-radius:10px"><tr>
+<td width="140" style="padding:12px"><img src="${esc(img)}" width="120" alt="${esc(p.name)}" style="display:block;border-radius:8px;border:0;max-width:120px"></td>
+<td style="padding:12px;font-size:14px"><div style="color:#71717a;font-size:12px;text-transform:uppercase;letter-spacing:.5px">${esc(p.category)} &middot; ${esc(p.brand)}</div>
+<div style="font-size:17px;font-weight:bold;margin:4px 0">${esc(p.name)}</div>
+<div style="color:#52525b">${esc(clean(p.form, 80))}</div>
+${price ? `<div style="margin-top:8px;font-size:18px;font-weight:bold;color:#b54444">${money(price)}${was > price ? ` <span style="color:#a1a1aa;font-size:13px;text-decoration:line-through;font-weight:normal">${money(was)}</span>` : ''}</div>` : ''}
+</td></tr></table>
+<p style="text-align:center;margin:22px 0"><a href="${esc(link)}" style="background:#b54444;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 28px;border-radius:999px;display:inline-block">View product</a></p>
+<p style="font-size:11px;color:#a1a1aa;text-align:center">You receive this because you have an account with ${esc(STORE_NAME)}. <a href="${unsub}" style="color:#a1a1aa">Unsubscribe</a></p>`);
+    try {
+      await send(email, `New arrival: ${clean(p.name, 80)} — ${STORE_NAME}`, html);
+      sent++;
+    } catch (e) {
+      console.error('announce failed', email, e);
+      failed++;
+    }
+  }
+  return { sent, failed, total: recipients.length };
+}
+
 // ── simple per-instance rate limit ───────────────────────────────────────
 const hits = new Map<string, number[]>();
 function limited(key: string, max = 10, windowMs = 600000) {
@@ -265,6 +324,19 @@ Deno.serve(async req => {
       } : {},
     });
   }
+  // One-click unsubscribe link from new-product emails
+  if (req.method === 'GET') {
+    const url = new URL(req.url);
+    const email = clean(url.searchParams.get('unsubscribe'), 200).toLowerCase();
+    const token = url.searchParams.get('t') || '';
+    const page = (msg: string) => new Response(
+      `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>${STORE_NAME}</title><body style="font-family:Arial,sans-serif;background:#f4f4f5;padding:40px 16px"><div style="max-width:460px;margin:auto;background:#fff;border-radius:12px;padding:28px;text-align:center"><h2 style="color:#b54444;margin-top:0">${esc(STORE_NAME)}</h2><p style="color:#3f3f46">${msg}</p></div></body>`,
+      { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+    if (!validEmail(email) || token !== await unsubToken(email)) return page('This unsubscribe link is not valid.');
+    await db.from('email_unsubscribes').upsert({ email });
+    return page(`You have been unsubscribed. <strong>${esc(email)}</strong> will no longer receive new-product announcements.`);
+  }
+
   if (req.method !== 'POST') return json({ success: false, message: 'Method not allowed' }, 405, origin);
 
   // deno-lint-ignore no-explicit-any
@@ -284,6 +356,18 @@ Deno.serve(async req => {
   if (limited(ip)) return json({ success: false, message: 'Too many requests. Please try again later.' }, 429, origin);
 
   try {
+    if (body.type === 'new_product') {
+      // Admin only: verify the caller's session and the admin allow-list
+      const jwt = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+      const { data: { user } } = await db.auth.getUser(jwt);
+      const { data: admin } = user?.email
+        ? await db.from('admins').select('email').eq('email', user.email).maybeSingle()
+        : { data: null };
+      if (!admin) return json({ success: false, message: 'Admin sign-in required' }, 403, origin);
+      const result = await announceProduct(Number(body.productId), origin);
+      return json({ success: true, ...result }, 200, origin);
+    }
+
     if (body.type === 'order') {
       const o = await loadOrder(clean(body.orderId, 40));
       if (!o) return json({ success: false, message: 'Order not found' }, 404, origin);
