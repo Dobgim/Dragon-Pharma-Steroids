@@ -480,7 +480,7 @@ export default function Reviews() {
               </div>
               <p className="font-medium text-brand-text italic mb-1">"{activeVideo.description}"</p>
               <p className="text-[10px] text-brand-muted opacity-80 mt-2">
-                Compound verified by verified order receipts. Dragon Pharma lab tests checked and approved.
+                Compound verified by verified order receipts. PeptiCore Pharma Labs tests checked and approved.
               </p>
             </div>
           </div>
