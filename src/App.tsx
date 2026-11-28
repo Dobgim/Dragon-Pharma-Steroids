@@ -50,6 +50,7 @@ function App() {
                   <Route path="/contact" element={<Contact />} />
                   <Route path="/login" element={<Auth />} />
                   <Route path="/join" element={<Auth />} />
+                  <Route path="/reset-password" element={<Auth />} />
                   <Route path="/cart" element={<CartPage />} />
                   <Route path="/info/:slug" element={<InfoPage />} />
                   <Route path="/blog" element={<BlogList />} />
