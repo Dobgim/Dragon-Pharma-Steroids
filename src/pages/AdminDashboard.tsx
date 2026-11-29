@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import {
   getStoredProducts, addProduct, updateProduct, deleteProduct, fetchProductsFromSupabase,
+  brands as BRANDS, productBrandSlug,
   type Product,
 } from '../lib/products-data';
 import { notifyNewProduct } from '../lib/site-mail';
@@ -47,7 +48,7 @@ const CATEGORIES = [
 
 const EMPTY_PRODUCT: Omit<Product, 'id' | 'slug'> = {
   name: '', category: 'Oral Anabolic Steroids', categorySlug: 'orals-380',
-  brand: 'Dragon Pharma', brandSlug: 'buy-2194',
+  brand: 'PeptiCore Pharma', brandSlug: 'pepticore-pharma',
   substance: '', classification: '', form: '',
   halfLife: '', dosage: '', acne: '', waterRetention: '', hbp: '',
   hepatotoxicity: '', aromatization: '',
@@ -253,7 +254,22 @@ function ProductModal({ product, onClose, onSave }: {
                   </div>
                   <div>
                     <label style={S.label}>Brand *</label>
-                    <input style={S.input} value={form.brand} onChange={e => set('brand', e.target.value)} required placeholder="Dragon Pharma" />
+                    <select
+                      style={{ ...S.input, appearance: 'none' }}
+                      value={productBrandSlug(form) || form.brandSlug}
+                      onChange={e => {
+                        const b = BRANDS.find(x => x.slug === e.target.value);
+                        if (b) { set('brand', b.name); set('brandSlug', b.slug); }
+                      }}
+                      required
+                    >
+                      {!BRANDS.some(b => b.slug === productBrandSlug(form)) && (
+                        <option value={form.brandSlug} style={{ background: '#1e293b' }}>{form.brand || 'Choose a brand'}</option>
+                      )}
+                      {BRANDS.map(b => (
+                        <option key={b.slug} value={b.slug} style={{ background: '#1e293b' }}>{b.name}</option>
+                      ))}
+                    </select>
                   </div>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>

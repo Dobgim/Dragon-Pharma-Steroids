@@ -89,7 +89,7 @@ export default function LabTested() {
                   {/* Title */}
                   <div>
                     <h3 className="font-extrabold text-base text-brand-text leading-tight">{report.product}</h3>
-                    <p className="text-[10px] text-brand-muted mt-0.5 uppercase tracking-wide">Dragon Pharma Batch</p>
+                    <p className="text-[10px] text-brand-muted mt-0.5 uppercase tracking-wide">PeptiCore Pharma Batch</p>
                   </div>
 
                   {/* Results Panel */}

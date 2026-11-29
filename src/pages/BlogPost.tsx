@@ -386,7 +386,7 @@ export default function BlogPost() {
         {otherPosts.length > 0 && (
           <ScrollReveal className="mt-16">
             <div className="flex items-center justify-between mb-6">
-              <h3 className="text-xl font-black text-brand-text">More From Dragon Pharma Research</h3>
+              <h3 className="text-xl font-black text-brand-text">More From PeptiCore Pharma Research</h3>
               <Link to="/blog" className="text-xs font-bold text-primary-500 hover:underline">
                 View All Guides →
               </Link>

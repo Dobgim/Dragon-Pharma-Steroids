@@ -8,13 +8,15 @@ import {
   Sparkles,
   ShoppingBag
 } from 'lucide-react';
-import { 
+import {
   getStoredProducts,
-  categories, 
-  brands, 
-  sales, 
+  categories,
+  brands,
+  sales,
   warehouses,
-  type Product
+  type Product,
+  BRAND_SLUG_ALIASES,
+  productBrandSlug,
 } from '../lib/products-data';
 import ProductCard from '../components/ProductCard';
 import ScrollReveal from '../components/ScrollReveal';
@@ -82,13 +84,13 @@ export default function ProductList() {
       };
     }
 
-    const brandMatch = brands.find(b => b.slug === slug);
+    const brandMatch = brands.find(b => b.slug === (BRAND_SLUG_ALIASES[slug || ''] || slug));
     if (brandMatch) {
       return {
         type: 'brand',
         title: `${brandMatch.name} Store`,
         subtitle: `Official, verified products manufactured by ${brandMatch.name}.`,
-        brandSlug: slug
+        brandSlug: brandMatch.slug
       };
     }
 
@@ -134,7 +136,7 @@ export default function ProductList() {
     } else if (pageMeta.type === 'category' && pageMeta.categorySlug) {
       list = list.filter(p => p.categorySlug === pageMeta.categorySlug);
     } else if (pageMeta.type === 'brand' && pageMeta.brandSlug) {
-      list = list.filter(p => p.brandSlug === pageMeta.brandSlug);
+      list = list.filter(p => productBrandSlug(p) === pageMeta.brandSlug);
     } else if (pageMeta.type === 'sale' && pageMeta.saleSlug) {
       const slugVal = pageMeta.saleSlug;
       if (slugVal === 'weekly-deals-4304') {
