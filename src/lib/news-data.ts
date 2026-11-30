@@ -144,14 +144,14 @@ export const newsItems: NewsItem[] = [
   {
     id: 13210,
     slug: '2026-updates-13210',
-    title: 'Happy New Year 2026 from PeptiCore Pharma!',
+    title: 'Happy New Year 2026 from Dragon Pharma!',
     date: 'January 5, 2026',
-    author: 'PeptiCore Pharma Editorial',
+    author: 'PeptiCore Pharma Labs Editorial',
     readTime: '4 min read',
     category: 'Updates',
     tags: ['Announcements', 'Sale', 'New Year', 'Company'],
     image: '/blog/2026-updates-13210.svg',
-    excerpt: 'PeptiCore Pharma kicks off 2026 with major updates: new peptide releases under the DP label, expanded transparency through fresh lab tests, and extended storewide discounts.',
+    excerpt: 'Dragon Pharma kicks off 2026 with major updates: new peptide releases under the DP label, expanded transparency through fresh lab tests, and extended storewide discounts.',
     relatedProductSlugs: [
       'retatrutide-10-mg-87706',
       'dragontropin-100iu-3843',
@@ -181,7 +181,7 @@ export const newsItems: NewsItem[] = [
     slug: 'peptide-hubs-new-releases-2025-12593',
     title: 'New Peptide Hubs Products Now Available',
     date: 'November 16, 2025',
-    author: 'PeptiCore Pharma Team',
+    author: 'PeptiCore Pharma Labs Team',
     readTime: '4 min read',
     category: 'Products',
     tags: ['Peptides', 'Catalog', 'New Arrival'],
@@ -210,7 +210,7 @@ export const newsItems: NewsItem[] = [
   {
     id: 12582,
     slug: 'lab-test-updates-november-2025-12582',
-    title: 'New Lab Results for PeptiCore Pharma Batches – November 2025 Update',
+    title: 'New Lab Results for Dragon Pharma Batches – November 2025 Update',
     date: 'November 11, 2025',
     author: 'Quality Assurance Dept',
     readTime: '5 min read',
@@ -227,7 +227,7 @@ export const newsItems: NewsItem[] = [
       {
         heading: 'Commitment to Independent Verification',
         paragraphs: [
-          'In an industry where underdosed or mislabeled gear is common, PeptiCore Pharma continues to set the benchmark for verifiable quality. Every production batch is subjected to Blind Sample Testing at independent testing facilities.'
+          'In an industry where underdosed or mislabeled gear is common, Dragon Pharma continues to set the benchmark for verifiable quality. Every production batch is subjected to Blind Sample Testing at independent testing facilities.'
         ]
       },
       {
@@ -243,7 +243,7 @@ export const newsItems: NewsItem[] = [
     slug: 'crypto-cashback-promotion-2025',
     title: 'Pay with Crypto, Get 20% Cashback!',
     date: 'October 1, 2025',
-    author: 'PeptiCore Pharma Finance',
+    author: 'PeptiCore Pharma Labs Finance',
     readTime: '3 min read',
     category: 'Promotions',
     tags: ['Bitcoin', 'Crypto', 'Discounts', 'Savings'],

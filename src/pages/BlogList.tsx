@@ -43,7 +43,7 @@ export default function BlogList() {
         <div className="page-container relative z-10 text-center max-w-3xl mx-auto">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary-500/10 border border-primary-500/30 text-primary-400 font-extrabold text-xs uppercase tracking-wider mb-4">
             <BookOpen size={14} />
-            <span>PeptiCore Pharma Research & Articles</span>
+            <span>PeptiCore Pharma Labs Research & Articles</span>
           </div>
           <h1 className="text-3xl md:text-5xl font-black text-white tracking-tight leading-tight mb-4">
             Peptide Science, Protocols & Laboratory Insights

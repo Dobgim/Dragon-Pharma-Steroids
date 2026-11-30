@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   FlaskConical, 
@@ -8,14 +8,30 @@ import {
   ArrowUpRight, 
   HelpCircle,
   Maximize2,
-  X
+  X,
+  Loader2
 } from 'lucide-react';
-import { labReports } from '../lib/products-data';
+import { getStoredProducts } from '../lib/products-data';
+import { fetchLabReports, subscribeLabReports, type LabReport } from '../lib/lab-reports';
 import ScrollReveal from '../components/ScrollReveal';
 
 export default function LabTested() {
   const [searchQ, setSearchQ] = useState('');
   const [lightboxImg, setLightboxImg] = useState<{ image: string; title: string } | null>(null);
+  const [labReports, setLabReports] = useState<LabReport[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Reports are managed in the admin dashboard; changes appear here live
+  useEffect(() => {
+    const load = () => fetchLabReports().then(setLabReports).catch(() => {}).finally(() => setLoading(false));
+    load();
+    return subscribeLabReports(load);
+  }, []);
+
+  const productLink = (r: LabReport) => {
+    const p = getStoredProducts().find(x => x.id === r.productId);
+    return p ? `/${p.categorySlug}/${p.slug}` : null;
+  };
 
   // Filter lab reports based on search query
   const filteredReports = useMemo(() => {
@@ -24,7 +40,7 @@ export default function LabTested() {
     return labReports.filter(r => 
       r.product.toLowerCase().includes(q)
     );
-  }, [searchQ]);
+  }, [searchQ, labReports]);
 
   return (
     <div className="min-h-screen py-10 page-container">
@@ -70,10 +86,12 @@ export default function LabTested() {
       </div>
 
       {/* ── Reports Grid ───────────────────────────── */}
-      {filteredReports.length > 0 ? (
+      {loading ? (
+        <div className="flex justify-center py-20 text-brand-muted"><Loader2 className="animate-spin" /></div>
+      ) : filteredReports.length > 0 ? (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredReports.map((report, idx) => (
-            <ScrollReveal key={idx} delay={idx * 50}>
+            <ScrollReveal key={report.id} delay={idx * 50}>
               <div className="bg-white border border-brand-border rounded-2xl p-5 shadow-brand-sm hover:shadow-brand-md hover:border-primary-200 transition-all space-y-4 flex flex-col justify-between h-full">
                 <div className="space-y-3">
                   {/* Status Bar */}
@@ -82,14 +100,14 @@ export default function LabTested() {
                       <CheckCircle2 size={11} /> VERIFIED PASS
                     </span>
                     <span className="text-[10px] text-brand-muted font-bold flex items-center gap-1">
-                      <Calendar size={11} /> {report.date}
+                      <Calendar size={11} /> {report.testDate}
                     </span>
                   </div>
 
                   {/* Title */}
                   <div>
                     <h3 className="font-extrabold text-base text-brand-text leading-tight">{report.product}</h3>
-                    <p className="text-[10px] text-brand-muted mt-0.5 uppercase tracking-wide">PeptiCore Pharma Batch</p>
+                    <p className="text-[10px] text-brand-muted mt-0.5 uppercase tracking-wide">{report.labName || 'Independent lab analysis'}</p>
                   </div>
 
                   {/* Results Panel */}
@@ -97,7 +115,7 @@ export default function LabTested() {
                     <div className="flex justify-between">
                       <span className="font-bold text-brand-muted">Label Claim:</span>
                       <span className="font-extrabold text-brand-text">
-                        {report.product.includes('10') ? '10.00 mg' : report.product.includes('270') ? '270.00 mg' : report.product.includes('250') ? '250.00 mg' : report.product.includes('150') ? '150.00 mg' : report.product.includes('200') ? '200.00 mg' : report.product.includes('350') ? '350.00 mg' : '100% Purity'}
+                        {report.labelClaim || '—'}
                       </span>
                     </div>
                     <div className="flex justify-between text-emerald-700 font-extrabold">
@@ -110,18 +128,21 @@ export default function LabTested() {
                 {/* Actions */}
                 <div className="flex gap-2.5 pt-2 border-t border-brand-border/40">
                   <button
-                    onClick={() => setLightboxImg({ image: report.image, title: report.product })}
+                    onClick={() => report.image && setLightboxImg({ image: report.image, title: report.product })}
+                    disabled={!report.image}
                     className="flex-1 py-2.5 rounded-xl border border-brand-border hover:border-primary-500 hover:text-primary-500 transition-colors text-xs font-bold bg-white text-brand-muted flex items-center justify-center gap-1 cursor-pointer"
                   >
                     View Lab Report <Maximize2 size={12} />
                   </button>
-                  <Link
-                    to={`/${report.productSlug}`}
-                    className="p-2.5 rounded-xl bg-brand-soft hover:bg-primary-50 border border-brand-border text-brand-muted hover:text-primary-500 transition-colors"
-                    aria-label="View Product Detail"
-                  >
-                    <ArrowUpRight size={14} />
-                  </Link>
+                  {productLink(report) && (
+                    <Link
+                      to={productLink(report) as string}
+                      className="p-2.5 rounded-xl bg-brand-soft hover:bg-primary-50 border border-brand-border text-brand-muted hover:text-primary-500 transition-colors"
+                      aria-label="View Product Detail"
+                    >
+                      <ArrowUpRight size={14} />
+                    </Link>
+                  )}
                 </div>
               </div>
             </ScrollReveal>

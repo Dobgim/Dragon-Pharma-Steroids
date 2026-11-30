@@ -3,8 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Package, ShoppingCart, LogOut, Plus, Edit2, Trash2,
   Search, X, Check, AlertCircle,
-  DollarSign, Users, Box, Save, Bell, Menu, Video, Star, Film
+  DollarSign, Users, Box, Save, Bell, Menu, Video, Star, Film, FlaskConical, Tag
 } from 'lucide-react';
+import LabReportsAdmin from '../components/admin/LabReportsAdmin';
 import {
   getStoredProducts, addProduct, updateProduct, deleteProduct, fetchProductsFromSupabase,
   brands as BRANDS, productBrandSlug,
@@ -22,7 +23,7 @@ import { fetchIncomingPayments, matchPayment } from '../lib/btc';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
-type AdminView = 'overview' | 'products' | 'orders' | 'video_reviews';
+type AdminView = 'overview' | 'products' | 'orders' | 'lab_reports' | 'video_reviews';
 // ─── Constants ───────────────────────────────────────────────────────────────
 
 const STATUS_COLORS: Record<OrderStatus, { bg: string; color: string; label: string }> = {
@@ -46,9 +47,17 @@ const CATEGORIES = [
   { name: 'Steroid Cycles', slug: 'cycles-1933' },
 ];
 
+// SALE menu sections — a product appears in a section when it carries that ribbon
+const SALE_SECTIONS = [
+  { label: 'Weekly Deals (-50%)', ribbon: '-50% OFF' },
+  { label: 'Special Sale (-40%)', ribbon: '-40% OFF' },
+  { label: 'Clearance (-30%)', ribbon: '-30% OFF' },
+  { label: 'Buy 3 Get 1 FREE', ribbon: 'Buy 3 Get 1 FREE' },
+];
+
 const EMPTY_PRODUCT: Omit<Product, 'id' | 'slug'> = {
   name: '', category: 'Oral Anabolic Steroids', categorySlug: 'orals-380',
-  brand: 'PeptiCore Pharma', brandSlug: 'pepticore-pharma',
+  brand: 'Dragon Pharma', brandSlug: 'buy-2194',
   substance: '', classification: '', form: '',
   halfLife: '', dosage: '', acne: '', waterRetention: '', hbp: '',
   hepatotoxicity: '', aromatization: '',
@@ -293,6 +302,34 @@ function ProductModal({ product, onClose, onSave }: {
                     <label style={S.label}>Classification</label>
                     <input style={S.input} value={form.classification} onChange={e => set('classification', e.target.value)} placeholder="e.g. ANDROGEN; ANABOLIC STEROID" />
                   </div>
+                </div>
+                <div style={{ border: '1px solid rgba(220,38,38,0.25)', background: 'rgba(220,38,38,0.06)', borderRadius: '12px', padding: '14px' }}>
+                  <label style={{ ...S.label, display: 'flex', alignItems: 'center', gap: '6px', color: '#f87171' }}>
+                    <Tag size={13} /> Show this product in the SALE menu
+                  </label>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '8px' }}>
+                    {SALE_SECTIONS.map(sale => {
+                      const on = form.ribbons.includes(sale.ribbon);
+                      return (
+                        <label key={sale.ribbon} style={{
+                          display: 'flex', alignItems: 'center', gap: '8px', padding: '9px 12px', borderRadius: '10px', cursor: 'pointer',
+                          fontSize: '13px', fontWeight: 600, color: on ? '#fff' : '#94a3b8',
+                          background: on ? 'rgba(220,38,38,0.35)' : 'rgba(255,255,255,0.04)',
+                          border: `1px solid ${on ? 'rgba(248,113,113,0.6)' : 'rgba(255,255,255,0.1)'}`,
+                        }}>
+                          <input
+                            type="checkbox"
+                            checked={on}
+                            onChange={() => set('ribbons', on ? form.ribbons.filter(r => r !== sale.ribbon) : [...form.ribbons, sale.ribbon])}
+                          />
+                          {sale.label}
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <p style={{ fontSize: '11px', color: '#64748b', margin: '8px 0 0' }}>
+                    Tip: set the "Original Price" in the Pricing tab so customers see the crossed-out old price.
+                  </p>
                 </div>
                 <div>
                   <label style={S.label}>Substance *</label>
@@ -1173,6 +1210,7 @@ export default function AdminDashboard() {
     { id: 'overview', label: 'Overview', icon: <LayoutDashboard size={16} /> },
     { id: 'products', label: 'Products', icon: <Package size={16} /> },
     { id: 'orders',   label: 'Orders',   icon: <ShoppingCart size={16} /> },
+    { id: 'lab_reports', label: 'Lab Reports', icon: <FlaskConical size={16} /> },
     { id: 'video_reviews', label: 'Video Reviews', icon: <Video size={16} /> },
   ];
 
@@ -1264,7 +1302,7 @@ export default function AdminDashboard() {
             </button>
             <div>
               <h1 style={{ fontSize: '16px', fontWeight: 700, color: '#f1f5f9', margin: 0 }}>
-                {view === 'overview' ? 'Dashboard Overview' : view === 'products' ? 'Product Management' : view === 'orders' ? 'Order Management' : 'Video Reviews'}
+                {view === 'overview' ? 'Dashboard Overview' : view === 'products' ? 'Product Management' : view === 'orders' ? 'Order Management' : view === 'lab_reports' ? 'Lab Reports (Lab Tested page)' : 'Video Reviews'}
               </h1>
               <p style={{ fontSize: '12px', color: '#64748b', margin: 0 }}>
                 {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
@@ -1597,6 +1635,9 @@ export default function AdminDashboard() {
               </div>
             </div>
           )}
+
+          {/* ── LAB REPORTS ─── */}
+          {view === 'lab_reports' && <LabReportsAdmin products={products} showToast={showToast} />}
 
           {/* ── VIDEO REVIEWS ─── */}
           {view === 'video_reviews' && (
